@@ -1,0 +1,208 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { admin, db, invite, newShop, resetData, user, visitor, type Session } from "./helpers";
+
+const TABLES = ["shops", "shop_members", "shop_invites", "customers", "audit_log", "platform_admins"] as const;
+const COLUMNS: Record<(typeof TABLES)[number], string> = {
+  shops: "id",
+  shop_members: "id, shop_id",
+  shop_invites: "id, shop_id",
+  customers: "id, shop_id",
+  audit_log: "id, shop_id",
+  platform_admins: "user_id",
+};
+
+let a: Session, b: Session, barber: Session, platform: Session;
+let shopA: string, shopB: string, barberMember: string;
+
+const rows = async (s: Session, table: (typeof TABLES)[number]) => {
+  const { data, error } = await s.client.from(table).select(COLUMNS[table]);
+  if (error) throw error;
+  return data as unknown as Record<string, string>[];
+};
+
+beforeAll(async () => {
+  await db.connect();
+  await resetData();
+  [a, b, platform] = await Promise.all([
+    user({ email: "a@example.com" }),
+    user({ email: "b@example.com" }),
+    user({ email: "platform@example.com" }),
+  ]);
+  barber = await user({ phone: "353850000010" });
+  await db.query("insert into public.platform_admins (user_id) values ($1)", [platform.id]);
+  shopA = await newShop(a, "Shop A");
+  shopB = await newShop(b, "Shop B");
+  const token = await invite(a, shopA, "Yazan", "+353850000010");
+  const joined = await barber.client.rpc("accept_invite", { p_token: token });
+  if (joined.error) throw joined.error;
+  await invite(a, shopA, "Pending A", "+353850000011");
+  await invite(b, shopB, "Pending B", "+353850000012");
+  // Same person, both shops: two separate customer records.
+  await db.query(
+    "insert into public.customers (shop_id, first_name, phone) values ($1,'Sean','+353850000020'), ($2,'Sean','+353850000020')",
+    [shopA, shopB],
+  );
+  barberMember = (await db.query("select id from public.shop_members where user_id = $1", [barber.id])).rows[0].id;
+});
+afterAll(() => db.end());
+
+describe("tenant isolation", () => {
+  it("T1: each owner reads only their own shop", async () => {
+    for (const [owner, shop] of [[a, shopA], [b, shopB]] as const) {
+      expect((await rows(owner, "shops")).map((r) => r.id)).toEqual([shop]);
+      for (const table of ["shop_members", "shop_invites", "customers", "audit_log"] as const) {
+        const found = await rows(owner, table);
+        expect(found.length, table).toBeGreaterThan(0);
+        expect(new Set(found.map((r) => r.shop_id)), table).toEqual(new Set([shop]));
+      }
+    }
+  });
+
+  it("T2: asking for another shop's rows by ID returns nothing", async () => {
+    for (const table of ["shop_members", "shop_invites", "customers", "audit_log"] as const) {
+      const { data, error } = await a.client.from(table).select(COLUMNS[table]).eq("shop_id", shopB);
+      expect(error, table).toBeNull();
+      expect(data, table).toEqual([]);
+    }
+  });
+
+  it("T3: write functions reject another shop's IDs and change nothing", async () => {
+    const snapshot = async () =>
+      (
+        await db.query(
+          `select (select jsonb_agg(to_jsonb(s)) from public.shops s where id = $1) shops,
+                  (select jsonb_agg(to_jsonb(m) order by id) from public.shop_members m where shop_id = $1) members,
+                  (select jsonb_agg(to_jsonb(i) order by id) from public.shop_invites i where shop_id = $1) invites,
+                  (select count(*) from public.audit_log where shop_id = $1) log`,
+          [shopB],
+        )
+      ).rows[0];
+    const before = await snapshot();
+    const memberB = before.members[0].id;
+    const inviteB = before.invites[0].id;
+    const calls = [
+      a.client.rpc("update_shop", { p_shop_id: shopB, p_name: "Hacked", p_address: "x", p_phone: "+35312345678" }),
+      a.client.rpc("create_invite", { p_shop_id: shopB, p_name: "X", p_phone: "+353850000099" }),
+      a.client.rpc("remove_member", { p_member_id: memberB }),
+      a.client.rpc("cancel_invite", { p_invite_id: inviteB }),
+    ];
+    for (const call of calls) expect((await call).error?.message).toBe("not_allowed");
+    expect(await snapshot()).toEqual(before);
+  });
+
+  it("T4: nobody writes to a table directly", async () => {
+    for (const who of [a, barber, platform]) {
+      for (const table of TABLES) {
+        const key = table === "platform_admins" ? "user_id" : "id";
+        const value = table === "audit_log" ? 1 : shopA;
+        const row: Record<string, string> = table === "platform_admins" ? { user_id: who.id } : table === "shops" ? { id: shopA } : { shop_id: shopA };
+        expect((await who.client.from(table).insert(row as never)).error?.code, `insert ${table}`).toBe("42501");
+        expect((await who.client.from(table).delete().eq(key, value)).error?.code, `delete ${table}`).toBe("42501");
+        expect((await who.client.from(table).update(row as never).eq(key, value)).error?.code, `update ${table}`).toBe("42501");
+      }
+    }
+  });
+
+  it("T5: a visitor without an account reads no table and calls no write function", async () => {
+    for (const table of TABLES) {
+      expect((await visitor().from(table).select(COLUMNS[table])).error?.code, table).toBe("42501");
+    }
+    for (const [fn, args] of [
+      ["create_shop", { p_name: "X", p_address: "Y", p_phone: "+35312345678", p_owner_phone: "+353850000001" }],
+      ["update_shop", { p_shop_id: shopA, p_name: "X", p_address: "Y", p_phone: "+35312345678" }],
+      ["create_invite", { p_shop_id: shopA, p_name: "X", p_phone: "+353850000099" }],
+      ["cancel_invite", { p_invite_id: shopA }],
+      ["accept_invite", { p_token: shopA }],
+      ["remove_member", { p_member_id: shopA }],
+    ] as const) {
+      expect((await visitor().rpc(fn, args)).error?.code, fn).toBe("42501");
+    }
+  });
+
+  it("T7: every public table has row level security and no write grant, now and in later phases", async () => {
+    const open = await db.query(
+      `select relname from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r','p') and not relrowsecurity`,
+    );
+    expect(open.rows).toEqual([]);
+    const grants = await db.query(
+      `select c.relname, r.rolname, p.priv
+         from pg_class c
+         cross join (values ('anon'), ('authenticated')) r(rolname)
+         cross join (values ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE')) p(priv)
+        where c.relnamespace = 'public'::regnamespace and c.relkind in ('r','p','v','m')
+          and has_table_privilege(r.rolname, c.oid, p.priv)`,
+    );
+    expect(grants.rows).toEqual([]);
+    // Views skip row level security unless they are security_invoker.
+    const views = await db.query(
+      `select relname from pg_class where relnamespace = 'public'::regnamespace and relkind in ('v','m')
+          and not coalesce(reloptions::text ilike '%security_invoker=true%', false)`,
+    );
+    expect(views.rows).toEqual([]);
+    // Only the invite preview is open to visitors.
+    const anon = await db.query(
+      `select proname from pg_proc where pronamespace = 'public'::regnamespace and has_function_privilege('anon', oid, 'execute')`,
+    );
+    expect(anon.rows.map((r) => r.proname)).toEqual(["invite_preview"]);
+    // A definer function without a fixed search_path can be hijacked.
+    const loose = await db.query(
+      `select proname from pg_proc where pronamespace in ('public'::regnamespace, 'private'::regnamespace)
+          and prosecdef and not coalesce(proconfig::text like '%search_path=%', false)`,
+    );
+    expect(loose.rows).toEqual([]);
+  });
+});
+
+describe("roles", () => {
+  it("R1: a barber sees their shop and own membership, but no customers, invites or log", async () => {
+    expect((await rows(barber, "shops")).map((r) => r.id)).toEqual([shopA]);
+    expect((await rows(barber, "shop_members")).map((r) => r.id)).toEqual([barberMember]);
+    for (const table of ["customers", "shop_invites", "audit_log"] as const) {
+      expect(await rows(barber, table), table).toEqual([]);
+    }
+  });
+
+  it("R2: a barber cannot invite, remove or edit", async () => {
+    const ownerMember = (await rows(a, "shop_members")).find((r) => r.id !== barberMember)!.id;
+    const pending = (await rows(a, "shop_invites"))[0]!.id;
+    for (const call of [
+      barber.client.rpc("update_shop", { p_shop_id: shopA, p_name: "X", p_address: "x", p_phone: "+35312345678" }),
+      barber.client.rpc("create_invite", { p_shop_id: shopA, p_name: "X", p_phone: "+353850000099" }),
+      barber.client.rpc("remove_member", { p_member_id: ownerMember }),
+      barber.client.rpc("cancel_invite", { p_invite_id: pending }),
+    ]) {
+      expect((await call).error?.message).toBe("not_allowed");
+    }
+  });
+
+  it("R4: the platform admin sees every shop but no customers, staff, invites or log", async () => {
+    expect(new Set((await rows(platform, "shops")).map((r) => r.id))).toEqual(new Set([shopA, shopB]));
+    for (const table of ["customers", "shop_members", "shop_invites", "audit_log"] as const) {
+      expect(await rows(platform, table), table).toEqual([]);
+    }
+  });
+
+  it("R5: nobody else sees or joins the platform admins", async () => {
+    expect(await rows(a, "platform_admins")).toEqual([]);
+    expect((await a.client.from("platform_admins").insert({ user_id: a.id })).error?.code).toBe("42501");
+  });
+
+  it("the stored invite secret is never readable", async () => {
+    expect((await a.client.from("shop_invites").select("token_hash")).error?.code).toBe("42501");
+  });
+});
+
+describe("audit log", () => {
+  it("L1: records who, what and when, without phone numbers", async () => {
+    const { data } = await a.client.from("audit_log").select("action, actor_user_id, actor_name, details, created_at").order("id");
+    expect(data!.map((r) => r.action)).toEqual(["shop.created", "invite.created", "invite.accepted", "invite.created"]);
+    expect(data![0]!.actor_user_id).toBe(a.id);
+    expect(data![2]).toMatchObject({ actor_user_id: barber.id, actor_name: "Yazan" });
+    expect(JSON.stringify(data!.map((r) => r.details))).not.toMatch(/35385/);
+  });
+
+  it("L2: even the server key cannot change a log row", async () => {
+    const id = (await a.client.from("audit_log").select("id").limit(1)).data![0]!.id;
+    expect((await admin.from("audit_log").update({ action: "x" }).eq("id", id)).error).not.toBeNull();
+  });
+});

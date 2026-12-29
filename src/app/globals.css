@@ -1,0 +1,40 @@
+@import "tailwindcss";
+
+@theme {
+  --color-navy: #12265a;
+  --color-ink: #14161b;
+  --color-muted: #555b67;
+  --color-page: #f4f5f7;
+  --color-line: #dde0e6;
+  --color-danger: #b3261e;
+  --font-sans: var(--font-plex), system-ui, sans-serif;
+  --font-head: var(--font-alexandria), var(--font-plex), sans-serif;
+}
+
+body {
+  background: var(--color-page);
+  color: var(--color-ink);
+}
+h1,
+h2 {
+  font-family: var(--font-head);
+  line-height: 1.25;
+}
+:focus-visible {
+  outline: 3px solid #7c9bff;
+  outline-offset: 2px;
+}
+
+/* Use start and end, never left and right, so Arabic can flip the layout later. */
+@utility btn {
+  @apply flex min-h-13.5 w-full cursor-pointer items-center justify-center rounded-[14px] bg-navy px-4.5 py-2.5 text-center text-[17px] font-semibold text-white disabled:cursor-default disabled:bg-[#d5d8df] disabled:text-muted;
+}
+@utility btn-plain {
+  @apply border border-[#9ba2af] bg-white text-ink;
+}
+@utility btn-link {
+  @apply inline-flex min-h-11 cursor-pointer items-center justify-center font-semibold text-navy underline underline-offset-3;
+}
+@utility card {
+  @apply rounded-2xl bg-white p-4;
+}
