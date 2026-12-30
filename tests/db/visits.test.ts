@@ -193,7 +193,7 @@ describe("rewards", () => {
     await fill(c.id);
     const { data } = await barber.client.rpc("open_card", { p_shop_id: shop, p_code: c.scan_code });
     expect(data).toMatchObject({ stamps: 0, needed: 5, reward: "Free beard trim", rewards: [{ name: "Free haircut" }] });
-    expect((await visitor().rpc("card_page", { p_token: c.view_token }).single()).data).toMatchObject({ rewards: ["Free haircut"], stamps: 0 });
+    expect((await visitor().rpc("card_page", { p_token: c.view_token }).single()).data).toMatchObject({ rewards: [{ name: "Free haircut", until: null }], stamps: 0 });
   });
 
   it("R2: the last 3 digits use it once, without a stamp", async () => {

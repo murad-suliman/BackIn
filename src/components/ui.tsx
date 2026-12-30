@@ -2,7 +2,7 @@ import Link from "next/link";
 import { t } from "@/messages/en";
 import { signOut } from "@/app/actions";
 
-export function TopBar({ title, back }: { title: string; back?: string }) {
+export function TopBar({ title, back, note }: { title: string; back?: string; note?: string }) {
   return (
     <header className="flex min-h-16 items-center gap-2 border-b border-line bg-white px-3 py-2.5">
       {back && (
@@ -13,6 +13,7 @@ export function TopBar({ title, back }: { title: string; back?: string }) {
         </Link>
       )}
       <h1 className="grow ps-2 text-lg font-bold break-words">{title}</h1>
+      {note && <p className="shrink-0 pe-2 text-sm text-muted">{note}</p>}
     </header>
   );
 }

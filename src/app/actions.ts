@@ -1,5 +1,5 @@
 "use server";
-import type { AuthError, PostgrestError } from "@supabase/supabase-js";
+import type { AuthError, PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -7,6 +7,7 @@ import { requireUser } from "@/lib/access";
 import { env } from "@/lib/env";
 import { readCents } from "@/lib/money";
 import { parsePhone } from "@/lib/phone";
+import { dayLimits, nextStep, readLogo, type Step } from "@/lib/setup";
 import { supabase } from "@/lib/supabase";
 import { updateWallets } from "@/lib/wallet/update";
 import { t } from "@/messages/en";
@@ -27,7 +28,7 @@ function authMessage(error: AuthError) {
 }
 
 function dbMessage(error: PostgrestError) {
-  const known = { already_member: 1, staff_limit: 1, invite_limit: 1 };
+  const known = { already_member: 1, staff_limit: 1, invite_limit: 1, not_ready: 1 };
   if (error.message in known) return t.errors[error.message as keyof typeof known];
   console.error("db", error.code, error.message);
   return t.errors.generic;
@@ -114,6 +115,14 @@ export async function createShop(_: FormState, form: FormData): Promise<FormStat
   redirect(`/shops/${created.data}`);
 }
 
+/** During the setup, saving opens the next step. In the settings, it stays on the page. */
+async function saved(client: SupabaseClient, shopId: string, step: Step, values?: FormState["values"]): Promise<FormState> {
+  revalidatePath(`/shops/${shopId}`, "layout");
+  const { data } = await client.from("shops").select("published_at").eq("id", shopId).single();
+  if (data && !data.published_at) redirect(`/shops/${shopId}/${nextStep(step)}`);
+  return { ok: true, values };
+}
+
 // The IDs below come from the browser and are not trusted: the database checks ownership of each one.
 
 export async function updateShop(shopId: string, _: FormState, form: FormData): Promise<FormState> {
@@ -122,8 +131,7 @@ export async function updateShop(shopId: string, _: FormState, form: FormData): 
   if (error) return { error, values };
   const updated = await client.rpc("update_shop", { p_shop_id: shopId, ...args });
   if (updated.error) return { error: dbMessage(updated.error), values };
-  revalidatePath(`/shops/${shopId}`, "layout");
-  return { ok: true, values };
+  return saved(client, shopId, "details", values);
 }
 
 export async function createInvite(shopId: string, _: InviteState, form: FormData): Promise<InviteState> {
@@ -154,17 +162,58 @@ export async function endAccess(kind: "member" | "invite", id: string, _: FormSt
   return { ok: true };
 }
 
+export async function saveLook(shopId: string, _: FormState, form: FormData): Promise<FormState> {
+  const { client } = await requireUser();
+  const sent = text(form, "logo");
+  const logo = sent === "keep" ? null : sent && readLogo(sent);
+  if (logo === undefined) return { error: t.errors.logo };
+  const { error } = await client.rpc("save_look", { p_shop_id: shopId, p_color: text(form, "color"), p_logo: logo });
+  if (error) return { error: dbMessage(error) };
+  return saved(client, shopId, "look");
+}
+
 export async function saveProgram(shopId: string, _: FormState, form: FormData): Promise<FormState> {
   const { client } = await requireUser();
   const { error } = await client.rpc("save_program", {
     p_shop_id: shopId,
     p_stamps: Number(form.get("stamps")),
     p_reward: text(form, "reward"),
-    p_color: text(form, "color"),
+    p_valid_months: Number(form.get("months")) || null,
   });
   if (error) return { error: dbMessage(error) };
+  return saved(client, shopId, "reward");
+}
+
+const RemindersInput = z
+  .object({
+    first_on: z.boolean(), first_days: z.int(), first_text: z.int(),
+    second_on: z.boolean(), second_days: z.int(), second_text: z.int(),
+    offer: z.enum(t.reminders.offers).nullable(),
+  })
+  .refine((r) => {
+    const { first, second } = dayLimits(r);
+    return r.first_days >= first[0] && r.first_days <= first[1] && r.second_days >= second[0] && r.second_days <= second[1];
+  });
+
+export async function saveReminders(shopId: string, _: FormState, form: FormData): Promise<FormState> {
+  const { client } = await requireUser();
+  const { data: r } = RemindersInput.safeParse(JSON.parse(text(form, "reminders") || "null"));
+  if (!r) return { error: t.errors.generic }; // the page's own buttons cannot send this
+  const { error } = await client.rpc("save_reminders", {
+    p_shop_id: shopId,
+    ...Object.fromEntries(Object.entries(r).map(([key, value]) => [`p_${key}`, value])),
+  });
+  if (error) return { error: dbMessage(error) };
+  return saved(client, shopId, "reminders");
+}
+
+export async function publishShop(shopId: string, _: FormState, form: FormData): Promise<FormState> {
+  const { client } = await requireUser();
+  if (!form.has("agreed")) return { error: t.errors.agree };
+  const { error } = await client.rpc("publish_shop", { p_shop_id: shopId, p_agreement: t.agreement.version });
+  if (error) return { error: dbMessage(error) };
   revalidatePath(`/shops/${shopId}`, "layout");
-  return { ok: true };
+  redirect(`/shops/${shopId}/poster?live`);
 }
 
 /** Rows without a price are services the shop does not offer. */
@@ -178,8 +227,7 @@ export async function saveServices(shopId: string, _: FormState, form: FormData)
   if (!services.length || services.length > 20 || new Set(services.map((s) => s.name.toLowerCase())).size < services.length) return { error: t.errors.services };
   const { error } = await client.rpc("save_services", { p_shop_id: shopId, p_services: services });
   if (error) return { error: dbMessage(error) };
-  revalidatePath(`/shops/${shopId}`, "layout");
-  return { ok: true };
+  return saved(client, shopId, "services");
 }
 
 export async function setOwnerPin(shopId: string, _: FormState, form: FormData): Promise<FormState> {

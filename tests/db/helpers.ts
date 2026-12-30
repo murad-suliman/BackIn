@@ -57,9 +57,13 @@ export async function resetData() {
   await db.query("delete from auth.users");
 }
 
-export async function offer(owner: Session, shopId: string, stamps = 5, reward = "Free haircut") {
-  const { error } = await owner.client.rpc("save_program", { p_shop_id: shopId, p_stamps: stamps, p_reward: reward, p_color: "#12265a" });
+/** Publishes without the setup steps, which only tests may do. */
+export const openDoors = (shopId: string) => db.query("update public.shops set published_at = coalesce(published_at, now()) where id = $1", [shopId]);
+
+export async function offer(owner: Session, shopId: string, stamps = 5, reward = "Free haircut", months: number | null = null) {
+  const { error } = await owner.client.rpc("save_program", { p_shop_id: shopId, p_stamps: stamps, p_reward: reward, p_valid_months: months });
   if (error) throw error;
+  await openDoors(shopId);
 }
 
 export const joinCode = async (shopId: string): Promise<string> =>
@@ -98,3 +102,5 @@ export async function services(owner: Session, shopId: string, list: Record<stri
   const { data } = await owner.client.from("services").select("id, name").eq("shop_id", shopId).is("archived_at", null).order("position");
   return Object.fromEntries(data!.map((s) => [s.name, s.id])) as Record<string, string>;
 }
+
+export const REMINDERS = { p_first_on: true, p_first_days: 30, p_first_text: 0, p_second_on: true, p_second_days: 45, p_second_text: 1, p_offer: "20% off" };

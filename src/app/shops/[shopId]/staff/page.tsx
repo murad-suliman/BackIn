@@ -1,5 +1,7 @@
+import Link from "next/link";
 import { EndAccess, InviteForm, PinForm } from "@/components/staff";
-import { Screen, TopBar, initials } from "@/components/ui";
+import { StepBar } from "@/components/setup";
+import { Screen, initials } from "@/components/ui";
 import { requireMember } from "@/lib/access";
 import { t } from "@/messages/en";
 
@@ -25,7 +27,7 @@ export default async function Staff({ params }: PageProps<"/shops/[shopId]/staff
   ];
   return (
     <>
-      <TopBar title={t.home.staff} back={`/shops/${shop.id}`} />
+      <StepBar shop={shop} step="staff" />
       <Screen>
         <p>{t.staff.lead}</p>
         {people.length > 0 && (
@@ -45,7 +47,12 @@ export default async function Staff({ params }: PageProps<"/shops/[shopId]/staff
           </ul>
         )}
         <InviteForm shopId={shop.id} />
-        <PinForm shopId={shop.id} isSet={pin.data === true} />
+        {(shop.published_at || people.length > 0) && <PinForm shopId={shop.id} isSet={pin.data === true} />}
+        {!shop.published_at && (
+          <Link className="btn" href={`/shops/${shop.id}/publish`}>
+            {people.length ? t.steps.next : t.steps.alone}
+          </Link>
+        )}
       </Screen>
     </>
   );

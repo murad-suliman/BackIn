@@ -3,10 +3,11 @@ import { connect } from "node:http2";
 import { PKPass } from "passkit-generator";
 import { initials } from "@/components/ui";
 import { brand } from "@/lib/color";
+import { logoData } from "@/lib/customer";
 import { env } from "@/lib/env";
 import { t } from "@/messages/en";
 import { APPLE_G4 } from "./apple-g4";
-import type { appleConfig, WalletCard } from "./config";
+import { readyText, type appleConfig, type WalletCard } from "./config";
 import { logoImage, stampsImage } from "./images";
 
 type Config = NonNullable<ReturnType<typeof appleConfig>>;
@@ -17,12 +18,13 @@ const png = async (image: Response) => Buffer.from(await image.arrayBuffer());
 export async function applePass(config: Config, card: WalletCard, token: string) {
   const { background, color: text } = brand(card.color);
   const letters = initials(card.shop);
+  const own = await logoData(card.logo);
   const [icon, icon2, icon3, logo2, logo3, strip2, strip3] = await Promise.all([
-    png(logoImage(card.color, letters, 29)),
-    png(logoImage(card.color, letters, 58)),
-    png(logoImage(card.color, letters, 87)),
-    png(logoImage(card.color, letters, 100, true)),
-    png(logoImage(card.color, letters, 150, true)),
+    png(logoImage(card.color, letters, 29, false, own)),
+    png(logoImage(card.color, letters, 58, false, own)),
+    png(logoImage(card.color, letters, 87, false, own)),
+    png(logoImage(card.color, letters, 100, true, own)),
+    png(logoImage(card.color, letters, 150, true, own)),
     png(stampsImage(card.color, card.stamps, card.needed, 750, 288)),
     png(stampsImage(card.color, card.stamps, card.needed, 1125, 432)),
   ]);
@@ -47,7 +49,7 @@ export async function applePass(config: Config, card: WalletCard, token: string)
       headerFields: [{ key: "stamps", label: t.wallet.stamps, value: `${card.stamps}/${card.needed}`, changeMessage: t.wallet.stampsChanged }],
       secondaryFields: [
         { key: "reward", label: t.wallet.reward, value: card.reward },
-        { key: "ready", label: t.wallet.ready, value: card.ready.join(", ") || t.wallet.none, ...(card.ready.length > 0 && { changeMessage: t.wallet.readyChanged }) },
+        { key: "ready", label: t.wallet.ready, value: readyText(card), ...(card.ready.length > 0 && { changeMessage: t.wallet.readyChanged }) },
       ],
       backFields: [
         { key: "link", label: t.wallet.more, value: link },

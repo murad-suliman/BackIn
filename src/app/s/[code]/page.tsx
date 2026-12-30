@@ -17,7 +17,7 @@ export default async function JoinShop({ params }: PageProps<"/s/[code]">) {
   const card = remembered && (await cardPage(remembered));
   return (
     <div className="grow bg-white">
-      <ShopHeader name={shop.shop_name} color={shop.color}>
+      <ShopHeader name={shop.shop_name} color={shop.color} logo={shop.logo}>
         <h1 className="text-[28px] font-bold">{t.customer.headline(shop.stamps_needed, shop.reward)}</h1>
         <p className="text-[15px]">{t.customer.lead}</p>
       </ShopHeader>

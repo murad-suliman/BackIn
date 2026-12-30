@@ -16,7 +16,7 @@ export default async function Setup() {
   const mobile = parsePhone(String(claims.user_metadata?.mobile ?? ""), { mobile: true });
   return (
     <>
-      <TopBar title={t.setup.title} />
+      <TopBar title={t.steps.details} note={t.steps.of(2)} />
       <Screen>
         <ShopForm mobile={mobile ?? undefined} />
         <SignOut />

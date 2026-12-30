@@ -5,7 +5,7 @@ import { env } from "./env";
 import { cookieOptions, guest } from "./supabase";
 import type { WalletCard } from "./wallet/config";
 
-export type JoinPage = { shop_name: string; color: string; stamps_needed: number; reward: string };
+export type JoinPage = { shop_name: string; color: string; logo: string | null; stamps_needed: number; reward: string; valid_months: number | null };
 export type CardPage = JoinPage & {
   join_code: string;
   name: string;
@@ -14,7 +14,7 @@ export type CardPage = JoinPage & {
   reminders: boolean;
   /** Day and month, as a date in 2000. */
   birthday: string | null;
-  rewards: string[];
+  rewards: { name: string; until: string | null }[];
   channel: "whatsapp" | "email";
 };
 
@@ -41,6 +41,17 @@ export async function cardVisits(token: string) {
   const { data, error } = await guest().rpc("card_visits", { p_token: token });
   if (error) throw error;
   return data as CardVisit[];
+}
+
+export const logoPicture = cache(async (id: string) => {
+  const { data, error } = await guest().rpc("shop_logo", { p_id: id });
+  if (error) throw error;
+  return data ? Buffer.from(data as string, "base64") : null;
+});
+/** For pictures we draw ourselves. */
+export async function logoData(id: string | null | undefined) {
+  const jpeg = id && (await logoPicture(id));
+  return jpeg ? `data:image/jpeg;base64,${jpeg.toString("base64")}` : undefined;
 }
 
 export const joinLink = (code: string) => `${env().APP_URL}/s/${code}`;

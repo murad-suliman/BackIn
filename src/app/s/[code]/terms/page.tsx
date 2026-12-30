@@ -9,12 +9,12 @@ export default async function Terms({ params }: PageProps<"/s/[code]/terms">) {
   if (!shop) return <Unavailable />;
   return (
     <div className="grow bg-white">
-      <ShopHeader name={shop.shop_name} color={shop.color}>
+      <ShopHeader name={shop.shop_name} color={shop.color} logo={shop.logo}>
         <h1 className="text-2xl font-bold">{t.customer.terms}</h1>
       </ShopHeader>
       <div className="flex flex-col gap-4 p-5">
         <h2 className="text-lg font-semibold">{t.customer.how}</h2>
-        <p>{t.customer.howText(shop.stamps_needed, shop.reward)}</p>
+        <p>{t.customer.howText(shop.stamps_needed, shop.reward, shop.valid_months)}</p>
         <h2 className="text-lg font-semibold">{t.customer.data}</h2>
         <p>{t.customer.dataText(shop.shop_name)}</p>
         <p>{t.customer.rights}</p>

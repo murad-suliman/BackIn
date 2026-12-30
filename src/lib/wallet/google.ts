@@ -3,7 +3,7 @@ import { createSign } from "node:crypto";
 import { initials } from "@/components/ui";
 import { env } from "@/lib/env";
 import { t } from "@/messages/en";
-import type { googleConfig, WalletCard } from "./config";
+import { readyText, type googleConfig, type WalletCard } from "./config";
 
 type Config = NonNullable<ReturnType<typeof googleConfig>>;
 
@@ -40,7 +40,7 @@ const api = async (config: Config) => {
 };
 
 const picture = (path: string, description: string) => ({
-  sourceUri: { uri: `${env().APP_URL}/wallet/${path}` },
+  sourceUri: { uri: `${env().APP_URL}/${path}` },
   contentDescription: { defaultValue: { language: "en", value: description } },
 });
 const classId = (config: Config, card: WalletCard) => `${config.GOOGLE_ISSUER_ID}.${card.shopId}`;
@@ -50,7 +50,7 @@ const shopClass = (config: Config, card: WalletCard) => ({
   id: classId(config, card),
   issuerName: card.shop,
   programName: t.wallet.program,
-  programLogo: picture(`logo?c=${card.color.slice(1)}&t=${encodeURIComponent(initials(card.shop))}`, card.shop),
+  programLogo: picture(card.logo ? `logo/${card.logo}` : `wallet/logo?c=${card.color.slice(1)}&t=${encodeURIComponent(initials(card.shop))}`, card.shop),
   hexBackgroundColor: card.color,
   countryCode: "IE",
   reviewStatus: "UNDER_REVIEW",
@@ -60,10 +60,10 @@ const shopClass = (config: Config, card: WalletCard) => ({
 const state = (card: WalletCard) => ({
   state: "ACTIVE",
   loyaltyPoints: { label: t.wallet.stamps, balance: { string: `${card.stamps}/${card.needed}` } },
-  heroImage: picture(`stamps?c=${card.color.slice(1)}&s=${card.stamps}&n=${card.needed}`, t.card.stamps(card.stamps, card.needed)),
+  heroImage: picture(`wallet/stamps?c=${card.color.slice(1)}&s=${card.stamps}&n=${card.needed}`, t.card.stamps(card.stamps, card.needed)),
   textModulesData: [
     { id: "reward", header: t.wallet.reward, body: card.reward },
-    { id: "ready", header: t.wallet.ready, body: card.ready.join(", ") || t.wallet.none },
+    { id: "ready", header: t.wallet.ready, body: readyText(card) },
   ],
 });
 

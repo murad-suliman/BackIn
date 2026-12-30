@@ -2,10 +2,11 @@
 
 White-label digital loyalty for barbershops. Next.js, TypeScript and PostgreSQL on Supabase.
 
-**Status:** phase 4 of 8. Accounts, roles and tenant isolation ([tests](docs/phase-1-acceptance.md)); customers join from a
+**Status:** phase 5 of 8. Accounts, roles and tenant isolation ([tests](docs/phase-1-acceptance.md)); customers join from a
 QR code and get a card in the browser ([tests](docs/phase-2-acceptance.md)); barbers scan it, add stamps and redeem
-rewards, also without internet ([tests](docs/phase-3-acceptance.md)); cards in Apple Wallet and Google Wallet,
-built and tested with stand-ins, waiting for the real keys ([tests](docs/phase-4-acceptance.md)).
+rewards, also without internet ([tests](docs/phase-3-acceptance.md)); cards in Google Wallet (test
+mode) and Apple Wallet (built, waiting for a paid Apple account) ([tests](docs/phase-4-acceptance.md)); an owner sets up
+and publishes a shop alone, in eight steps ([tests](docs/phase-5-acceptance.md)).
 
 ## Run it
 
@@ -20,7 +21,7 @@ npm run dev                      # http://localhost:3000
 
 - Owner codes arrive in the local mailbox at http://127.0.0.1:54324.
 - Barber and customer codes: use `085 000 0002` or `085 000 0003`; the code is always `123456`. No real message is sent.
-- Customers: save an offer under "Loyalty card and QR code", then open the join link.
+- Customers: finish the setup and publish, then open the join link on the "QR poster" page.
 - Scanning: the browser gives the camera to `localhost` and https pages only.
 - To become platform admin, sign up, then run in the database:
   `insert into platform_admins select id from auth.users where email = 'you@example.com';`
@@ -77,5 +78,6 @@ delete it in Google Cloud, make a new one and replace it in Vercel.
       all users, and one abuser could block sign-in for everyone.
 - [ ] A captcha on the join page. Limits today: 5 codes a day per person and 100 a day per shop, so an abuser could also
       use up a shop's 100 and block real customers.
-- [ ] A lawyer checks the consent, terms and privacy texts, and the shop accepts the data processing agreement first.
+- [ ] A lawyer checks the consent, terms and privacy texts and the data processing agreement (`t.agreement`). Then change
+      its version, and have shops that accepted the draft, or were open before phase 5, accept the new one.
 - [ ] Scheduled deletion for unfinished customer sign-ups, old code requests, expired invites, removed staff and log rows older than 24 months (GDPR).

@@ -44,13 +44,13 @@ export function stampsImage(color: string, stamps: number, needed: number, width
   );
 }
 
-/** The shop's initials. `inverted` is for a picture that sits on the shop's colour. */
-export function logoImage(color: string, letters: string, size: number, inverted = false) {
+/** The shop's own logo, or its initials. `inverted` is for a picture that sits on the shop's colour. */
+export function logoImage(color: string, letters: string, size: number, inverted = false, own?: string) {
   const { background, color: text } = brand(color);
   return new ImageResponse(
     (
       <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: size * 0.42, background: inverted ? text : background, color: inverted ? background : text }}>
-        {letters}
+        {own ? <img src={own} width={size} height={size} /> : letters}
       </div>
     ),
     { width: size, height: size },

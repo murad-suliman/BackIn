@@ -4,6 +4,7 @@ import { z } from "zod";
 import { supabase } from "./supabase";
 
 export type Role = "owner" | "barber";
+export type ShopRow = { id: string; name: string; address: string; phone: string; color: string; logo_id: string | null; published_at: string | null };
 
 export async function requireUser() {
   const client = await supabase();
@@ -18,13 +19,13 @@ export async function requireMember(shopId: string, role?: Role) {
   if (!z.uuid().safeParse(shopId).success) notFound();
   const { data, error } = await client
     .from("shop_members")
-    .select("role, shops(id, name, address, phone)")
+    .select("role, shops(id, name, address, phone, color, logo_id, published_at)")
     .eq("shop_id", shopId)
     .eq("user_id", userId)
     .is("removed_at", null)
     .maybeSingle();
   if (error) throw error;
-  const shop = data?.shops as unknown as { id: string; name: string; address: string; phone: string } | null | undefined;
+  const shop = data?.shops as unknown as ShopRow | null | undefined;
   if (!data || !shop || (role && data.role !== role)) notFound();
   return { client, shop, role: data.role as Role, userId };
 }

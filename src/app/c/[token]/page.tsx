@@ -26,10 +26,11 @@ export default async function Card({ params, searchParams }: PageProps<"/c/[toke
       <h1 className={welcome ? "text-2xl font-bold" : "sr-only"}>
         {welcome === "new" ? t.card.ready(called) : welcome ? t.card.back(called) : card.shop_name}
       </h1>
-      <LoyaltyCard name={card.shop_name} color={card.color} stamps={card.stamps} needed={card.stamps_needed} reward={card.reward} />
+      <LoyaltyCard name={card.shop_name} color={card.color} logo={card.logo} stamps={card.stamps} needed={card.stamps_needed} reward={card.reward} />
       {card.rewards.map((reward, i) => (
         <section key={i} className="card border-2 border-navy">
-          <h2 className="font-semibold">{t.card.rewardReady(reward)}</h2>
+          <h2 className="font-semibold">{t.card.rewardReady(reward.name)}</h2>
+          {reward.until && <p className="font-semibold">{t.card.until(showDay(reward.until))}</p>}
           <p>{t.card.tell}</p>
         </section>
       ))}

@@ -29,13 +29,13 @@ describe("the offer", () => {
     expect(await card(first.view_token)).toMatchObject({ stamps_needed: 5, reward: "Free haircut" });
     expect(await card(second.view_token)).toMatchObject({ stamps_needed: 8, reward: "Free beard trim" });
     const { data } = await visitor().rpc("join_page", { p_code: code });
-    expect(data).toEqual([{ shop_name: "Royal Barber", color: "#12265a", stamps_needed: 8, reward: "Free beard trim" }]);
+    expect(data).toEqual([{ shop_name: "Royal Barber", color: "#12265a", logo: null, stamps_needed: 8, reward: "Free beard trim", valid_months: null }]);
   });
 
   it("P1: rejects an offer that makes no sense", async () => {
-    const save = (p_stamps: number, p_reward: string, p_color: string) =>
-      owner.client.rpc("save_program", { p_shop_id: shop, p_stamps, p_reward, p_color });
-    for (const call of [save(0, "X", "#000000"), save(99, "X", "#000000"), save(5, "  ", "#000000"), save(5, "X", "red;}")]) {
+    const save = (p_stamps: number, p_reward: string, p_valid_months: number | null) =>
+      owner.client.rpc("save_program", { p_shop_id: shop, p_stamps, p_reward, p_valid_months });
+    for (const call of [save(0, "X", null), save(99, "X", null), save(5, "  ", null), save(5, "X", 4)]) {
       expect((await call).error?.code).toBe("23514");
     }
   });

@@ -1,5 +1,6 @@
 import { ServicesForm } from "@/components/services";
-import { Screen, TopBar } from "@/components/ui";
+import { StepBar } from "@/components/setup";
+import { Screen } from "@/components/ui";
 import { requireMember } from "@/lib/access";
 import { amount } from "@/lib/money";
 import { t } from "@/messages/en";
@@ -12,9 +13,9 @@ export default async function Services({ params }: PageProps<"/shops/[shopId]/se
   const saved = data.map((s) => ({ name: s.name as string, price: amount(s.price_cents) }));
   return (
     <>
-      <TopBar title={t.home.services} back={`/shops/${shop.id}`} />
+      <StepBar shop={shop} step="services" />
       <Screen>
-        <ServicesForm shopId={shop.id} saved={saved.length ? saved : t.services.suggested.map((name) => ({ name, price: "" }))} />
+        <ServicesForm shopId={shop.id} live={Boolean(shop.published_at)} saved={saved.length ? saved : t.services.suggested.map((name) => ({ name, price: "" }))} />
       </Screen>
     </>
   );

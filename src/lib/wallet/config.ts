@@ -1,5 +1,7 @@
 import "server-only";
 import { z } from "zod";
+import { showDay } from "@/lib/dates";
+import { t } from "@/messages/en";
 
 /** Certificates and keys are pasted into Vercel as base64, because line breaks get lost there. */
 const pem = z.string().transform((v) => (v.includes("-----BEGIN") ? v : Buffer.from(v, "base64").toString()));
@@ -39,5 +41,8 @@ export function googleConfig() {
 /** What the database says about a card. `code` is only there for the customer. */
 export type WalletCard = {
   id: string; shopId: string; shop: string; color: string; stamps: number; needed: number; reward: string;
-  changedAt: string; ready: string[]; google: boolean; iphones: string[]; code?: string;
+  logo: string | null; changedAt: string; ready: { name: string; until: string | null }[]; google: boolean; iphones: string[]; code?: string;
 };
+
+/** No message is sent when a reward runs out, so its last day is always part of the text. */
+export const readyText = (card: WalletCard) => card.ready.map((r) => (r.until ? t.wallet.until(r.name, showDay(r.until)) : r.name)).join(", ") || t.wallet.none;

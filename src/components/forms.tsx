@@ -35,7 +35,7 @@ export const JoinForm = ({ token, phone }: { token: string; phone: string }) => 
 
 type Shop = { id: string; name: string; address: string; phone: string };
 
-export function ShopForm({ shop, mobile }: { shop?: Shop; mobile?: string }) {
+export function ShopForm({ shop, mobile, live }: { shop?: Shop; mobile?: string; live?: boolean }) {
   const [state, save] = useActionState<FormState, FormData>(shop ? updateShop.bind(null, shop.id) : createShop, {});
   const v: Record<string, string | undefined> = state.values ?? shop ?? { mobile };
   return (
@@ -51,7 +51,7 @@ export function ShopForm({ shop, mobile }: { shop?: Shop; mobile?: string }) {
         ))}
       <Problem>{state.error}</Problem>
       {state.ok && <p role="status">{t.details.saved}</p>}
-      <Submit>{shop ? t.details.submit : t.setup.submit}</Submit>
+      <Submit>{live ? t.details.submit : t.steps.next}</Submit>
     </form>
   );
 }

@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { db, resetData } from "../db/helpers";
-import { MAILPIT, emailedCode, ownerWithShop } from "./helpers";
+import { MAILPIT, emailedCode, newOwner, ownerWithShop } from "./helpers";
 
 test.beforeEach(async () => {
   await resetData();
@@ -11,18 +11,30 @@ const phone = async (browser: Browser) => (await browser.newContext()).newPage()
 const shot = (page: Page, name: string) => page.screenshot({ path: `test-results/${name}.png`, fullPage: true });
 
 async function publish(page: Page) {
-  await page.getByRole("link", { name: "Loyalty card and QR code" }).click();
+  const home = page.url();
+  await page.getByRole("link", { name: "Services and prices" }).click();
+  await page.getByLabel("Price of service 1").fill("22");
+  await page.getByLabel("Price of service 3").fill("15");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Saved. Past visits")).toBeVisible();
+  await page.goto(`${home}/look`);
+  await page.getByLabel("Any other colour").fill("#0a5c36");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await page.goto(`${home}/reward`);
   await page.getByRole("button", { name: "6", exact: true }).click();
   await page.getByRole("button", { name: "Free beard trim" }).click();
-  await page.getByLabel("Your colour").fill("#0a5c36");
-  await page.getByRole("button", { name: "Save and get my QR code" }).click();
-  await expect(page.getByRole("img", { name: "QR code that opens your join page" })).toBeVisible();
   // Saving must not reset the choices, or a second save would store another offer.
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("button", { name: "6", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("button", { name: "Free beard trim" })).toHaveAttribute("aria-pressed", "true");
+  for (let i = 0; i < 2; i++) {
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "6", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: "Free beard trim" })).toHaveAttribute("aria-pressed", "true");
+  }
   await page.reload();
-  await expect(page.getByRole("list", { name: "1 of 6 stamps" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "2 of 6 stamps" })).toBeVisible();
+  await page.goto(`${home}/poster`);
+  await expect(page.getByRole("img", { name: "QR code that opens your join page" })).toBeVisible();
   return page.getByLabel("Or share this link").inputValue();
 }
 
@@ -158,12 +170,12 @@ test("J9: an owner who tries their own QR code stays signed in", async ({ page }
   await page.getByRole("button", { name: "Get my card" }).click();
   await page.getByLabel("6-digit code").fill("123456");
   await expect(page.getByRole("heading", { name: "Your card is ready, Test" })).toBeVisible();
-  await page.goto(`${shop}/card`);
+  await page.goto(`${shop}/poster`);
   await expect(page.getByText("1 customer joined")).toBeVisible();
 });
 
 test("J8, K1: unknown links, and a shop that is not ready, show nothing", async ({ page, browser }) => {
-  await ownerWithShop(page, "owner@example.com", "Royal Barber");
+  await newOwner(page, "owner@example.com", "Royal Barber");
   const code = (await db.query("select join_code from public.shops")).rows[0].join_code;
   const visitor = await phone(browser);
   for (const path of [`/s/${code}`, `/s/${code}/terms`, "/s/nope", "/c/nope", "/c/nope/privacy"]) {

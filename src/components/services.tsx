@@ -7,7 +7,7 @@ import { Problem, Submit } from "./form";
 type Row = { name: string; price: string };
 const box = "min-h-13 w-full rounded-xl border border-[#8a919e] bg-white px-3.5 text-[17px]";
 
-export function ServicesForm({ shopId, saved }: { shopId: string; saved: Row[] }) {
+export function ServicesForm({ shopId, saved, live }: { shopId: string; saved: Row[]; live: boolean }) {
   const [rows, setRows] = useState(saved);
   const [state, save] = useActionState(saveServices.bind(null, shopId), {});
   const change = (at: number, part: Partial<Row>) => setRows(rows.map((row, i) => (i === at ? { ...row, ...part } : row)));
@@ -27,7 +27,7 @@ export function ServicesForm({ shopId, saved }: { shopId: string; saved: Row[] }
       )}
       <Problem>{state.error}</Problem>
       {state.ok && <p role="status">{t.services.saved}</p>}
-      <Submit>{t.services.submit}</Submit>
+      <Submit>{live ? t.services.submit : t.steps.next}</Submit>
     </form>
   );
 }
