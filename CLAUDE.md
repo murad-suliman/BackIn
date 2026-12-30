@@ -1,6 +1,6 @@
 # BackIn
 
-Read README.md first, and docs/phase-1-acceptance.md for what is guaranteed today.
+Read README.md first, and docs/phase-*-acceptance.md for what is guaranteed today.
 
 - Write acceptance tests before code. Each phase gets its own file in docs/.
 - Tenant data: add `shop_id`, row level security and an explicit grant. Writes go through a `security definer` function

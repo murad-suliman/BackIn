@@ -15,7 +15,7 @@ export type CodeState = FormState & { sentTo?: string };
 export type InviteState = FormState & { invite?: { name: string; link: string; whatsapp: string } };
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
-const label = z.string().min(1).max(80);
+const label = z.string().trim().min(1).max(80);
 const address = z.string().min(1).max(200);
 
 function authMessage(error: AuthError) {
@@ -51,7 +51,9 @@ export async function signIn(_: CodeState, form: FormData): Promise<CodeState> {
     : parsePhone(values.identifier, { mobile: true });
   if (!to) return { error: t.errors.identifier, values };
   const options = { shouldCreateUser: false };
-  const { error } = await (await supabase()).auth.signInWithOtp(isEmail ? { email: to, options } : { phone: to, options });
+  const { error } = await (await supabase()).auth.signInWithOtp(
+    isEmail ? { email: to, options } : { phone: to, options: { ...options, channel: "whatsapp" } },
+  );
   // An unknown account looks the same as a known one, so nobody can test who uses BackIn.
   if (error && error.code !== "otp_disabled") return { error: authMessage(error), values };
   return { sentTo: to };
@@ -61,7 +63,7 @@ export async function requestInviteCode(token: string, _: CodeState): Promise<Co
   const client = await supabase();
   const { data } = await client.rpc("invite_preview", { p_token: token }).maybeSingle<{ phone: string }>();
   if (!data) redirect(`/join/${encodeURIComponent(token)}`); // reload shows "no longer works"
-  const { error } = await client.auth.signInWithOtp({ phone: data.phone });
+  const { error } = await client.auth.signInWithOtp({ phone: data.phone, options: { channel: "whatsapp" } });
   return error ? { error: authMessage(error) } : { sentTo: data.phone };
 }
 
@@ -147,5 +149,18 @@ export async function endAccess(kind: "member" | "invite", id: string, _: FormSt
       : await client.rpc("cancel_invite", { p_invite_id: id });
   if (error) return { error: dbMessage(error) };
   revalidatePath("/shops/[shopId]/staff", "page");
+  return { ok: true };
+}
+
+export async function saveProgram(shopId: string, _: FormState, form: FormData): Promise<FormState> {
+  const { client } = await requireUser();
+  const { error } = await client.rpc("save_program", {
+    p_shop_id: shopId,
+    p_stamps: Number(form.get("stamps")),
+    p_reward: text(form, "reward"),
+    p_color: text(form, "color"),
+  });
+  if (error) return { error: dbMessage(error) };
+  revalidatePath(`/shops/${shopId}`, "layout");
   return { ok: true };
 }

@@ -2,10 +2,10 @@
 import type { ComponentProps } from "react";
 import { useFormStatus } from "react-dom";
 
-export function Submit({ children, className = "btn" }: { children: React.ReactNode; className?: string }) {
+export function Submit({ children, className = "btn", style }: Pick<ComponentProps<"button">, "children" | "className" | "style">) {
   const { pending } = useFormStatus();
   return (
-    <button className={className} disabled={pending} aria-busy={pending}>
+    <button className={className} style={pending ? undefined : style} disabled={pending} aria-busy={pending}>
       {children}
     </button>
   );

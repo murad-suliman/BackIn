@@ -4,6 +4,11 @@ import { createInvite, endAccess } from "@/app/actions";
 import { t } from "@/messages/en";
 import { Field, Problem, Submit } from "./form";
 
+/** One tap selects the whole value. */
+export const CopyField = ({ label, value }: { label: string; value: string }) => (
+  <Field label={label} value={value} readOnly onFocus={(e) => e.target.select()} />
+);
+
 export function InviteForm({ shopId }: { shopId: string }) {
   const [state, create] = useActionState(createInvite.bind(null, shopId), {});
   return (
@@ -14,7 +19,7 @@ export function InviteForm({ shopId }: { shopId: string }) {
           <a className="btn" href={state.invite.whatsapp} target="_blank" rel="noreferrer">
             {t.staff.whatsapp}
           </a>
-          <Field label={t.staff.link} value={state.invite.link} readOnly onFocus={(e) => e.target.select()} />
+          <CopyField label={t.staff.link} value={state.invite.link} />
           <p className="text-sm text-muted">{t.staff.once}</p>
         </section>
       )}

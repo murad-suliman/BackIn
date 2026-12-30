@@ -1,5 +1,6 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
+import { createClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { env } from "./env";
 
@@ -28,3 +29,10 @@ export async function supabase() {
     },
   });
 }
+
+/**
+ * For customers. Keeps the session in memory for one request, so confirming a customer's code
+ * never signs a barber or owner out of the same browser.
+ */
+export const guest = () =>
+  createClient(env().SUPABASE_URL, env().SUPABASE_PUBLISHABLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });

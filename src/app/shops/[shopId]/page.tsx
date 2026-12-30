@@ -13,6 +13,7 @@ export default async function ShopHome({ params }: PageProps<"/shops/[shopId]">)
         {role === "owner" ? (
           <nav aria-label={t.home.settings} className="card divide-y divide-line py-1">
             {[
+              ["card", t.home.card],
               ["details", t.home.details],
               ["staff", t.home.staff],
             ].map(([path, name]) => (

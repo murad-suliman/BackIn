@@ -1,12 +1,16 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { admin, db, invite, newShop, resetData, user, visitor, type Session } from "./helpers";
+import { beforeAll, describe, expect, it } from "vitest";
+import { admin, db, invite, join, newShop, offer, resetData, user, visitor, type Session } from "./helpers";
 
-const TABLES = ["shops", "shop_members", "shop_invites", "customers", "audit_log", "platform_admins"] as const;
+const TABLES = ["shops", "shop_members", "shop_invites", "customers", "programs", "cards", "consents", "code_requests", "audit_log", "platform_admins"] as const;
 const COLUMNS: Record<(typeof TABLES)[number], string> = {
   shops: "id",
   shop_members: "id, shop_id",
   shop_invites: "id, shop_id",
   customers: "id, shop_id",
+  programs: "id, shop_id",
+  cards: "id, shop_id",
+  consents: "id, shop_id",
+  code_requests: "id, shop_id",
   audit_log: "id, shop_id",
   platform_admins: "user_id",
 };
@@ -21,7 +25,6 @@ const rows = async (s: Session, table: (typeof TABLES)[number]) => {
 };
 
 beforeAll(async () => {
-  await db.connect();
   await resetData();
   [a, b, platform] = await Promise.all([
     user({ email: "a@example.com" }),
@@ -38,19 +41,17 @@ beforeAll(async () => {
   await invite(a, shopA, "Pending A", "+353850000011");
   await invite(b, shopB, "Pending B", "+353850000012");
   // Same person, both shops: two separate customer records.
-  await db.query(
-    "insert into public.customers (shop_id, first_name, phone) values ($1,'Sean','+353850000020'), ($2,'Sean','+353850000020')",
-    [shopA, shopB],
-  );
+  await offer(a, shopA);
+  await offer(b, shopB);
+  for (const shop of [shopA, shopB]) await join(shop, { phone: "+353850000020", wording: "I agree." });
   barberMember = (await db.query("select id from public.shop_members where user_id = $1", [barber.id])).rows[0].id;
 });
-afterAll(() => db.end());
 
 describe("tenant isolation", () => {
   it("T1: each owner reads only their own shop", async () => {
     for (const [owner, shop] of [[a, shopA], [b, shopB]] as const) {
       expect((await rows(owner, "shops")).map((r) => r.id)).toEqual([shop]);
-      for (const table of ["shop_members", "shop_invites", "customers", "audit_log"] as const) {
+      for (const table of ["shop_members", "shop_invites", "customers", "programs", "cards", "consents", "audit_log"] as const) {
         const found = await rows(owner, table);
         expect(found.length, table).toBeGreaterThan(0);
         expect(new Set(found.map((r) => r.shop_id)), table).toEqual(new Set([shop]));
@@ -59,7 +60,7 @@ describe("tenant isolation", () => {
   });
 
   it("T2: asking for another shop's rows by ID returns nothing", async () => {
-    for (const table of ["shop_members", "shop_invites", "customers", "audit_log"] as const) {
+    for (const table of ["shop_members", "shop_invites", "customers", "programs", "cards", "consents", "audit_log"] as const) {
       const { data, error } = await a.client.from(table).select(COLUMNS[table]).eq("shop_id", shopB);
       expect(error, table).toBeNull();
       expect(data, table).toEqual([]);
@@ -85,6 +86,7 @@ describe("tenant isolation", () => {
       a.client.rpc("create_invite", { p_shop_id: shopB, p_name: "X", p_phone: "+353850000099" }),
       a.client.rpc("remove_member", { p_member_id: memberB }),
       a.client.rpc("cancel_invite", { p_invite_id: inviteB }),
+      a.client.rpc("save_program", { p_shop_id: shopB, p_stamps: 3, p_reward: "Hacked", p_color: "#000000" }),
     ];
     for (const call of calls) expect((await call).error?.message).toBe("not_allowed");
     expect(await snapshot()).toEqual(before);
@@ -94,7 +96,7 @@ describe("tenant isolation", () => {
     for (const who of [a, barber, platform]) {
       for (const table of TABLES) {
         const key = table === "platform_admins" ? "user_id" : "id";
-        const value = table === "audit_log" ? 1 : shopA;
+        const value = ["audit_log", "consents", "code_requests"].includes(table) ? 1 : shopA;
         const row: Record<string, string> = table === "platform_admins" ? { user_id: who.id } : table === "shops" ? { id: shopA } : { shop_id: shopA };
         expect((await who.client.from(table).insert(row as never)).error?.code, `insert ${table}`).toBe("42501");
         expect((await who.client.from(table).delete().eq(key, value)).error?.code, `delete ${table}`).toBe("42501");
@@ -114,6 +116,9 @@ describe("tenant isolation", () => {
       ["cancel_invite", { p_invite_id: shopA }],
       ["accept_invite", { p_token: shopA }],
       ["remove_member", { p_member_id: shopA }],
+      ["save_program", { p_shop_id: shopA, p_stamps: 5, p_reward: "X", p_color: "#000000" }],
+      ["complete_join", { p_code: "x", p_first_name: "X", p_phone: "+353850000099", p_email: null, p_wording: null, p_wording_version: null }],
+      ["delete_customer", { p_token: "x" }],
     ] as const) {
       expect((await visitor().rpc(fn, args)).error?.code, fn).toBe("42501");
     }
@@ -139,11 +144,13 @@ describe("tenant isolation", () => {
           and not coalesce(reloptions::text ilike '%security_invoker=true%', false)`,
     );
     expect(views.rows).toEqual([]);
-    // Only the invite preview is open to visitors.
+    // The only functions open to visitors: they need a secret link or the shop's public join code.
     const anon = await db.query(
       `select proname from pg_proc where pronamespace = 'public'::regnamespace and has_function_privilege('anon', oid, 'execute')`,
     );
-    expect(anon.rows.map((r) => r.proname)).toEqual(["invite_preview"]);
+    expect(anon.rows.map((r) => r.proname).sort()).toEqual(
+      ["card_page", "invite_preview", "join_page", "request_delete", "request_join", "set_reminders"],
+    );
     // A definer function without a fixed search_path can be hijacked.
     const loose = await db.query(
       `select proname from pg_proc where pronamespace in ('public'::regnamespace, 'private'::regnamespace)
@@ -157,7 +164,7 @@ describe("roles", () => {
   it("R1: a barber sees their shop and own membership, but no customers, invites or log", async () => {
     expect((await rows(barber, "shops")).map((r) => r.id)).toEqual([shopA]);
     expect((await rows(barber, "shop_members")).map((r) => r.id)).toEqual([barberMember]);
-    for (const table of ["customers", "shop_invites", "audit_log"] as const) {
+    for (const table of ["customers", "cards", "consents", "shop_invites", "audit_log"] as const) {
       expect(await rows(barber, table), table).toEqual([]);
     }
   });
@@ -177,7 +184,7 @@ describe("roles", () => {
 
   it("R4: the platform admin sees every shop but no customers, staff, invites or log", async () => {
     expect(new Set((await rows(platform, "shops")).map((r) => r.id))).toEqual(new Set([shopA, shopB]));
-    for (const table of ["customers", "shop_members", "shop_invites", "audit_log"] as const) {
+    for (const table of ["customers", "cards", "consents", "shop_members", "shop_invites", "audit_log"] as const) {
       expect(await rows(platform, table), table).toEqual([]);
     }
   });
@@ -195,9 +202,10 @@ describe("roles", () => {
 describe("audit log", () => {
   it("L1: records who, what and when, without phone numbers", async () => {
     const { data } = await a.client.from("audit_log").select("action, actor_user_id, actor_name, details, created_at").order("id");
-    expect(data!.map((r) => r.action)).toEqual(["shop.created", "invite.created", "invite.accepted", "invite.created"]);
+    expect(data!.map((r) => r.action)).toEqual(["shop.created", "invite.created", "invite.accepted", "invite.created", "program.saved", "customer.joined"]);
     expect(data![0]!.actor_user_id).toBe(a.id);
     expect(data![2]).toMatchObject({ actor_user_id: barber.id, actor_name: "Yazan" });
+    expect(data![5]).toMatchObject({ actor_user_id: null, actor_name: "Customer" });
     expect(JSON.stringify(data!.map((r) => r.details))).not.toMatch(/35385/);
   });
 

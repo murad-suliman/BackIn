@@ -1,10 +1,10 @@
 "use client";
 import { useActionState, useRef } from "react";
-import { verifyCode, type CodeState } from "@/app/actions";
+import { verifyCode, type CodeState, type FormState } from "@/app/actions";
 import { t } from "@/messages/en";
 import { Field, Problem, Submit } from "./form";
 
-/** Step 1 is whatever form is passed in. Step 2, the code, is the same for owners and barbers. */
+/** For owners and barbers. Step 1 is whatever form is passed in. Step 2 is the code. */
 export function CodeFlow({
   action,
   submit,
@@ -17,7 +17,15 @@ export function CodeFlow({
   children: (values: Record<string, string>) => React.ReactNode;
 }) {
   const [state, send] = useActionState(action, {});
-  if (state.sentTo) return <CodeStep sentTo={state.sentTo} inviteToken={inviteToken} />;
+  if (state.sentTo) {
+    return (
+      <CodeStep verify={verifyCode.bind(null, state.sentTo, inviteToken)} sent={t.code.sent(state.sentTo)}>
+        <button type="button" className="btn-link" onClick={() => location.reload()}>
+          {t.code.change}
+        </button>
+      </CodeStep>
+    );
+  }
   return (
     <form action={send} className="flex flex-col gap-4" noValidate>
       {children(state.values ?? {})}
@@ -27,13 +35,22 @@ export function CodeFlow({
   );
 }
 
-function CodeStep({ sentTo, inviteToken }: { sentTo: string; inviteToken: string | null }) {
-  const [state, verify, pending] = useActionState(verifyCode.bind(null, sentTo, inviteToken), {});
+/** Sends itself after the last digit. `children` are the ways out of it. */
+export function CodeStep({
+  verify,
+  sent,
+  children,
+}: {
+  verify: (state: FormState, form: FormData) => Promise<FormState>;
+  sent: string;
+  children: React.ReactNode;
+}) {
+  const [state, send, pending] = useActionState(verify, {});
   const form = useRef<HTMLFormElement>(null);
   return (
-    <form ref={form} action={verify} className="flex flex-col gap-4">
+    <form ref={form} action={send} className="flex flex-col gap-4">
       <h2 className="text-lg font-semibold">{t.code.title}</h2>
-      <p>{t.code.sent(sentTo)}</p>
+      <p>{sent}</p>
       <Field
         label={t.code.label}
         name="code"
@@ -48,9 +65,7 @@ function CodeStep({ sentTo, inviteToken }: { sentTo: string; inviteToken: string
       <p className="text-sm text-muted">{t.code.auto}</p>
       <Problem>{state.error}</Problem>
       <Submit>{t.code.submit}</Submit>
-      <button type="button" className="btn-link" onClick={() => location.reload()}>
-        {t.code.change}
-      </button>
+      {children}
     </form>
   );
 }

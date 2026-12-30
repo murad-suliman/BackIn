@@ -1,9 +1,7 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { db, invite, newShop, resetData, user, visitor, type Session } from "./helpers";
 
 let owner: Session, shop: string;
-beforeAll(() => db.connect().then(() => undefined));
-afterAll(() => db.end());
 beforeEach(async () => {
   await resetData();
   owner = await user({ email: "owner@example.com" });

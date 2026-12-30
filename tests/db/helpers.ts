@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { execFileSync } from "node:child_process";
-import { Client } from "pg";
+import { Pool } from "pg";
 
 // Local stack only. Refuses to run against anything else, because these tests create users and wipe data.
 function localEnv(): Record<string, string> {
@@ -16,7 +16,7 @@ if (!env.API_URL?.startsWith("http://127.0.0.1")) throw new Error("Tests run on 
 const options = { auth: { persistSession: false, autoRefreshToken: false } };
 export const visitor = () => createClient(env.API_URL!, env.PUBLISHABLE_KEY!, options);
 export const admin = createClient(env.API_URL!, env.SECRET_KEY!, options);
-export const db = new Client({ connectionString: env.DB_URL });
+export const db = new Pool({ connectionString: env.DB_URL, allowExitOnIdle: true });
 
 export type Session = { id: string; client: SupabaseClient; token: string };
 
@@ -55,4 +55,35 @@ export async function invite(owner: Session, shopId: string, name: string, phone
 export async function resetData() {
   await db.query("truncate public.shops, public.platform_admins cascade");
   await db.query("delete from auth.users");
+}
+
+export async function offer(owner: Session, shopId: string, stamps = 5, reward = "Free haircut") {
+  const { error } = await owner.client.rpc("save_program", { p_shop_id: shopId, p_stamps: stamps, p_reward: reward, p_color: "#12265a" });
+  if (error) throw error;
+}
+
+export const joinCode = async (shopId: string): Promise<string> =>
+  (await db.query("select join_code from public.shops where id = $1", [shopId])).rows[0].join_code;
+
+type Joining = { name?: string; phone: string; email?: string; wording?: string; as?: Session };
+
+/** Joins as the holder of the number, or of the email when there is one. The account is marked the way the app marks it. */
+export async function join(shopId: string, { name = "Sean", phone, email, wording, as }: Joining) {
+  const who = as ?? (await codeAccount(email ? { email } : { phone: phone.slice(1) }));
+  const { data, error } = await who.client.rpc("complete_join", {
+    p_code: await joinCode(shopId),
+    p_first_name: name,
+    p_phone: phone,
+    p_email: email ?? null,
+    p_wording: wording ?? null,
+    p_wording_version: wording ? "test-1" : null,
+  });
+  if (error) throw error;
+  return data[0] as { view_token: string; is_new: boolean };
+}
+
+export async function codeAccount(login: { email: string } | { phone: string }) {
+  const session = await user(login);
+  await admin.auth.admin.updateUserById(session.id, { user_metadata: { purpose: "customer" } });
+  return session;
 }

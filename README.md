@@ -2,7 +2,8 @@
 
 White-label digital loyalty for barbershops. Next.js, TypeScript and PostgreSQL on Supabase.
 
-**Status:** phase 1 of 8, accounts, roles and tenant isolation. See [the acceptance tests](docs/phase-1-acceptance.md).
+**Status:** phase 2 of 8. Accounts, roles and tenant isolation ([tests](docs/phase-1-acceptance.md)); customers join from a
+QR code and get a card in the browser ([tests](docs/phase-2-acceptance.md)).
 
 ## Run it
 
@@ -16,14 +17,15 @@ npm run dev                      # http://localhost:3000
 ```
 
 - Owner codes arrive in the local mailbox at http://127.0.0.1:54324.
-- Barber codes: invite `085 000 0002` or `085 000 0003`; the code is always `123456`. No real SMS is sent.
+- Barber and customer codes: use `085 000 0002` or `085 000 0003`; the code is always `123456`. No real message is sent.
+- Customers: save an offer under "Loyalty card and QR code", then open the join link.
 - To become platform admin, sign up, then run in the database:
   `insert into platform_admins select id from auth.users where email = 'you@example.com';`
 
 ## Test it
 
 ```sh
-npm test              # isolation, roles, staff. Wipes the local database
+npm test              # isolation, roles, staff, customers. Wipes the local database
 npm run build && npm run test:e2e
 ```
 
@@ -33,6 +35,9 @@ npm run build && npm run test:e2e
 2. The app cannot write to tables. It calls database functions that check the role, apply the rules and write the log.
 3. Membership is checked on every query, so a removed barber loses access at once.
 4. The app does not hold the Supabase secret key, because that key skips all of the above.
+
+Customers have no account. Supabase Auth checks their code, then the database deletes that account as it creates the card.
+The card opens by a secret link (`/c/…`). The QR code on it holds a separate code, so scanning it does not reveal the link.
 
 A new table needs row level security, a `select` policy and an explicit grant. Test T7 fails without the first.
 
@@ -54,4 +59,7 @@ A new table needs row level security, a `select` policy and an explicit grant. T
 - [ ] Two-step sign-in for the platform admin account.
 - [ ] Rate limits per visitor: sign-in requests reach Supabase from our server, so its per-IP limits are shared by
       all users, and one abuser could block sign-in for everyone.
-- [ ] Scheduled deletion for expired invites, removed staff and log rows older than 24 months (GDPR).
+- [ ] A captcha on the join page. Limits today: 5 codes a day per person and 100 a day per shop, so an abuser could also
+      use up a shop's 100 and block real customers.
+- [ ] A lawyer checks the consent, terms and privacy texts, and the shop accepts the data processing agreement first.
+- [ ] Scheduled deletion for unfinished customer sign-ups, old code requests, expired invites, removed staff and log rows older than 24 months (GDPR).
