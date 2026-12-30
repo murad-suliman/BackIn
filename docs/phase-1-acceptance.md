@@ -29,7 +29,7 @@ Source: the approved V1 spec, screens and pre-build report (28 December 2026).
 | I1 | A barber opens their invite and enters the code sent to that number | They join that shop as a barber | db, e2e |
 | I2 | Someone else with the link but another number accepts | Rejected | db |
 | I3 | An invite is expired, cancelled, replaced or already used | Rejected | db |
-| I4 | A shop passes 10 staff or 20 invites a day | Rejected, to limit SMS cost abuse | db |
+| I4 | A shop passes 10 staff or 20 invites a day | Rejected, to limit message cost abuse | db |
 | M1 | An owner removes a barber who is still signed in | The barber's very next request returns nothing | db, e2e |
 | M2 | A removed barber's past actions | Stay in the log | db |
 | M3 | An owner tries to remove themselves | Rejected, so a shop always has an owner | db |

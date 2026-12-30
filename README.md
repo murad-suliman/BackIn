@@ -43,11 +43,14 @@ A new table needs row level security, a `select` policy and an explicit grant. T
       plan first: the free one is for non-commercial use. Set `APP_URL` once the real domain is connected.
 - [ ] Copy these from `supabase/config.jsonc` into the project's Auth settings: email confirmation on, codes last
       10 minutes, both email templates, and the **before user created** hook. Without the hook, strangers can make us
-      pay for SMS. Do not copy the test numbers, the Twilio placeholders or the raised rate limits.
+      pay for messages. Do not copy the test numbers, the Twilio placeholders or the raised rate limits.
 - [ ] Email provider (SMTP): Supabase's built-in sender is not meant for production.
-- [ ] Sign-in codes go by WhatsApp first, and by SMS to people without it (decided 30 December 2026). Supabase can send
-      on WhatsApp through Twilio (`channel: "whatsapp"`), but does not switch to SMS by itself. Offer a "Send by text
-      instead" button. Needs our own approved WhatsApp sender, and an SMS sender name registered with ComReg.
+- [ ] Messages go by WhatsApp, or by email to people without it (decided 30 December 2026). No SMS at launch; it stays
+      in reserve. Supabase can send codes on WhatsApp through Twilio (`channel: "whatsapp"`). Needs our own approved
+      WhatsApp sender. Store the channel per person as text with a check (`whatsapp`, `email`), so `sms` can be added
+      without changing existing rows. Marketing by SMS would need new consent that names it.
+- [ ] Let an owner invite a barber by email. Invites only take a phone number today, so a barber without WhatsApp could
+      not get a code.
 - [ ] Two-step sign-in for the platform admin account.
 - [ ] Rate limits per visitor: sign-in requests reach Supabase from our server, so its per-IP limits are shared by
       all users, and one abuser could block sign-in for everyone.
