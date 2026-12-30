@@ -64,6 +64,10 @@ test("P1, J1, J2, K4, C1, C3, D1: from the QR code to a card, back again on a ne
 
   // Scanning the shop's code again on the same phone offers the card.
   await first.goto(link);
+  await expect(first.getByRole("link", { name: "Open my card" })).toHaveCSS("background-color", "rgb(10, 92, 54)");
+  await expect(first.getByRole("link", { name: "Terms and privacy" })).toHaveCSS("color", "rgb(10, 92, 54)");
+  await first.getByRole("checkbox").check();
+  await shot(first, "customer-again");
   await first.getByRole("link", { name: "Open my card" }).click();
   await expect(first).toHaveURL(new RegExp(`${card}$`));
 

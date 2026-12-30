@@ -13,3 +13,6 @@ export function onColor(background: string) {
 }
 
 export const brand = (color: string) => ({ background: color, color: onColor(color) });
+
+/** Links, buttons and tick boxes on a customer page: the shop's colour, or ink when it is too light to read on white. */
+export const accent = (color: string) => (1.05 / (luminance(color) + 0.05) >= 4.5 ? color : INK);

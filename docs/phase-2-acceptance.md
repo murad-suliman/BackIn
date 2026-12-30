@@ -32,6 +32,7 @@ Written before the code. Source: the approved V1 spec, screens and pre-build rep
 | K2 | An owner reads cards | Only their shop's, and never the secret link or the personal code | db |
 | K3 | A barber or visitor reads cards, consents or join requests | No rows, or rejected | db |
 | K4 | A customer opens their card | Shop, stamps, reward and a personal QR code. The personal code is not the card link | db, e2e |
+| K5 | A shop chooses its colour | Every customer page uses it for the header, buttons, links and tick box. A colour too light to read becomes dark ink there. BackIn's own pages stay navy | unit, e2e |
 | C1 | A customer joins without ticking the box | The card works, and reminders are off | db, e2e |
 | C2 | A customer ticks the box | The exact words, version, time, contact and method are kept | db |
 | C3 | A customer turns reminders off from the card, without signing in | Off at once. Both changes stay on record | db, e2e |
