@@ -38,3 +38,13 @@ h2 {
 @utility card {
   @apply rounded-2xl bg-white p-4;
 }
+
+/* The arrow a select loses with appearance-none. It sits at the end of the line in both directions. */
+@utility select-arrow {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%2314161b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1 1.5 5 5 5-5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: calc(100% - 14px) center;
+  &:dir(rtl) {
+    background-position: 14px center;
+  }
+}

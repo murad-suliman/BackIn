@@ -59,6 +59,7 @@ test("P1, J1, J2, K4, C1, C3, D1: from the QR code to a card, back again on a ne
   await expect(first.getByRole("list", { name: "0 of 6 stamps" })).toBeVisible();
   await expect(first.getByRole("img", { name: "Your personal code" })).toBeVisible();
   await shot(first, "customer-card");
+  await first.waitForURL(/\/c\//); // the heading can show a moment before the address changes
   const card = new URL(first.url()).pathname;
 
   // Scanning the shop's code again on the same phone offers the card.
@@ -75,7 +76,7 @@ test("P1, J1, J2, K4, C1, C3, D1: from the QR code to a card, back again on a ne
   await second.getByRole("button", { name: "Get my card" }).click();
   await second.getByLabel("6-digit code").fill("123456");
   await expect(second.getByRole("heading", { name: "Welcome back, Seán" })).toBeVisible();
-  expect(new URL(second.url()).pathname).toBe(card);
+  await expect(second).toHaveURL(new RegExp(`${card}(\\?|$)`));
 
   await second.getByRole("link", { name: "Reminders and privacy" }).click();
   await expect(second.getByText("Reminders are on.")).toBeVisible();

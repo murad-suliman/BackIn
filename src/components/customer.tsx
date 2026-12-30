@@ -63,7 +63,8 @@ function JoinSteps({ shop, initial, restart }: { shop: Shop; initial?: Joining; 
 
 function Birthday({ day, month, error }: { day?: string; month?: string; error?: string }) {
   const id = useId();
-  const select = "min-h-13 w-full rounded-xl border border-[#8a919e] bg-white px-3.5 text-[17px] aria-invalid:border-2 aria-invalid:border-danger";
+  // Safari ignores the height of a select until its own look is turned off.
+  const select = "select-arrow min-h-13 w-full appearance-none rounded-xl border border-[#8a919e] bg-white ps-3.5 pe-10 text-[17px] aria-invalid:border-2 aria-invalid:border-danger";
   return (
     <fieldset aria-describedby={id} className="flex flex-col">
       <legend className="mb-1.5 text-[15px] font-semibold">{t.customer.birthday}</legend>
