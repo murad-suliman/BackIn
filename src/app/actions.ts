@@ -8,6 +8,7 @@ import { env } from "@/lib/env";
 import { readCents } from "@/lib/money";
 import { parsePhone } from "@/lib/phone";
 import { supabase } from "@/lib/supabase";
+import { updateWallets } from "@/lib/wallet/update";
 import { t } from "@/messages/en";
 
 /** `values` refills the form, because React clears it after every submit. */
@@ -199,6 +200,7 @@ export async function reverseVisit(visitId: string, _: FormState & { ask?: boole
   const { data, error } = await client.rpc("reverse_visit", { p_visit_id: visitId, p_reason: reason, p_anyway: form.has("anyway") });
   if (error) return { error: dbMessage(error) };
   if (data === "reward_used") return { ask: true };
+  updateWallets(client, visitId);
   revalidatePath("/shops/[shopId]/visits", "page");
   return { ok: true };
 }

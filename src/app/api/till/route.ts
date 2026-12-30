@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { readContact } from "@/lib/join-form";
 import { supabase } from "@/lib/supabase";
+import { updateWallets } from "@/lib/wallet/update";
 
 /*
  * Everything the scan page asks for. A route and not server actions: the page also runs from the phone's cache without
@@ -68,5 +69,6 @@ export async function POST(request: NextRequest) {
     console.error("till", parsed.data.op, error.code, error.message);
     return answer({ status: "failed" }, 500);
   }
+  if ("visitId" in parsed.data && (data?.status === "stamped" || data?.status === "used")) updateWallets(client, parsed.data.visitId);
   return answer(data ?? { status: "not_found" });
 }

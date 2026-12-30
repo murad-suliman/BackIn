@@ -2,9 +2,10 @@
 
 White-label digital loyalty for barbershops. Next.js, TypeScript and PostgreSQL on Supabase.
 
-**Status:** phase 3 of 8. Accounts, roles and tenant isolation ([tests](docs/phase-1-acceptance.md)); customers join from a
+**Status:** phase 4 of 8. Accounts, roles and tenant isolation ([tests](docs/phase-1-acceptance.md)); customers join from a
 QR code and get a card in the browser ([tests](docs/phase-2-acceptance.md)); barbers scan it, add stamps and redeem
-rewards, also without internet ([tests](docs/phase-3-acceptance.md)).
+rewards, also without internet ([tests](docs/phase-3-acceptance.md)); cards in Apple Wallet and Google Wallet,
+built and tested with stand-ins, waiting for the real keys ([tests](docs/phase-4-acceptance.md)).
 
 ## Run it
 
@@ -61,6 +62,10 @@ A new table needs row level security, a `select` policy and an explicit grant. T
 - [ ] Put the email provider's key in Supabase Vault as `resend_api_key`, so reward codes can be sent by email.
 - [ ] Deleting a customer also deletes their code requests, so joining and deleting in a loop gets around the daily code
       limits. Keep a count that survives the deletion.
+- [ ] Wallet keys in Vercel (names in `.env.example`), a pass tested on a real iPhone and Android phone, and publishing
+      access from Google. Until then Google cards only work for test accounts.
+- [ ] Use Apple's and Google's official "Add to Wallet" button artwork. The buttons are plain text today.
+- [ ] Renew the Apple pass certificate before it expires, or passes stop updating.
 - [ ] Two-step sign-in for the platform admin account.
 - [ ] Rate limits per visitor: sign-in requests reach Supabase from our server, so its per-IP limits are shared by
       all users, and one abuser could block sign-in for everyone.

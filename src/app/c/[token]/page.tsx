@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LoyaltyCard, Unavailable, qrImage } from "@/components/loyalty-card";
 import { Screen } from "@/components/ui";
+import { Problem } from "@/components/form";
+import { WalletButtons } from "@/components/wallet-buttons";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { cardPage, cardVisits } from "@/lib/customer";
 import { showDay } from "@/lib/dates";
@@ -13,7 +15,7 @@ export async function generateMetadata({ params }: PageProps<"/c/[token]">): Pro
 
 export default async function Card({ params, searchParams }: PageProps<"/c/[token]">) {
   const { token } = await params;
-  const { welcome } = await searchParams;
+  const { welcome, wallet } = await searchParams;
   const card = await cardPage(token);
   if (!card) return <Unavailable />;
   const visits = await cardVisits(token);
@@ -35,6 +37,8 @@ export default async function Card({ params, searchParams }: PageProps<"/c/[toke
         <img src={qrImage(card.scan_code)} alt={t.card.code} width={200} height={200} />
         <p>{t.card.show}</p>
       </section>
+      <Problem>{wallet === "failed" ? t.wallet.failed : undefined}</Problem>
+      <WalletButtons token={token} />
       {welcome && <p>{t.card.keep}</p>}
       <section className="card flex flex-col gap-2">
         <h2 className="font-semibold">{t.card.visits}</h2>

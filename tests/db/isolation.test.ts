@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { admin, db, invite, join, newShop, offer, resetData, services, user, visitor, type Session } from "./helpers";
 
-const TABLES = ["shops", "shop_members", "shop_invites", "customers", "programs", "cards", "consents", "code_requests", "services", "visits", "rewards", "owner_pins", "reward_codes", "attempts", "audit_log", "platform_admins"] as const;
+const TABLES = ["shops", "shop_members", "shop_invites", "customers", "programs", "cards", "consents", "code_requests", "services", "visits", "rewards", "owner_pins", "reward_codes", "attempts", "wallet_passes", "audit_log", "platform_admins"] as const;
 const COLUMNS: Record<(typeof TABLES)[number], string> = {
   shops: "id",
   shop_members: "id, shop_id",
@@ -17,6 +17,7 @@ const COLUMNS: Record<(typeof TABLES)[number], string> = {
   owner_pins: "shop_id",
   reward_codes: "shop_id",
   attempts: "id, shop_id",
+  wallet_passes: "shop_id",
   audit_log: "id, shop_id",
   platform_admins: "user_id",
 };
@@ -121,7 +122,7 @@ describe("tenant isolation", () => {
   it("T4: nobody writes to a table directly", async () => {
     for (const who of [a, barber, platform]) {
       for (const table of TABLES) {
-        const key = table === "platform_admins" ? "user_id" : ["owner_pins", "reward_codes"].includes(table) ? "shop_id" : "id";
+        const key = table === "platform_admins" ? "user_id" : ["owner_pins", "reward_codes", "wallet_passes"].includes(table) ? "shop_id" : "id";
         const value = ["audit_log", "consents", "code_requests", "attempts"].includes(table) ? 1 : shopA;
         const row: Record<string, string> = table === "platform_admins" ? { user_id: who.id } : table === "shops" ? { id: shopA } : { shop_id: shopA };
         expect((await who.client.from(table).insert(row as never)).error?.code, `insert ${table}`).toBe("42501");
@@ -183,7 +184,7 @@ describe("tenant isolation", () => {
       `select proname from pg_proc where pronamespace = 'public'::regnamespace and has_function_privilege('anon', oid, 'execute')`,
     );
     expect(anon.rows.map((r) => r.proname).sort()).toEqual(
-      ["card_page", "card_visits", "invite_preview", "join_page", "request_delete", "request_join", "set_reminders"],
+      ["apple_changed", "apple_register", "apple_unregister", "card_page", "card_visits", "invite_preview", "join_page", "request_delete", "request_join", "saved_to_google", "set_reminders", "wallet_card"],
     );
     // A definer function without a fixed search_path can be hijacked.
     const loose = await db.query(

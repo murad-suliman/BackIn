@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { cache } from "react";
 import { env } from "./env";
 import { cookieOptions, guest } from "./supabase";
+import type { WalletCard } from "./wallet/config";
 
 export type JoinPage = { shop_name: string; color: string; stamps_needed: number; reward: string };
 export type CardPage = JoinPage & {
@@ -28,6 +29,12 @@ export const cardPage = cache(async (token: string) => {
   if (error) throw error;
   return data;
 });
+
+export async function walletCard(token: string) {
+  const { data, error } = await guest().rpc("wallet_card", { p_token: token });
+  if (error) throw error;
+  return data as WalletCard | null;
+}
 
 export type CardVisit = { id: string; visited_on: string; service: string; free: boolean };
 export async function cardVisits(token: string) {

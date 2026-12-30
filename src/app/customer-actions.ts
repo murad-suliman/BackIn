@@ -2,7 +2,8 @@
 import type { PostgrestError } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { cardPage, forgetCard, joinPage, rememberCard } from "@/lib/customer";
+import { cardPage, forgetCard, joinPage, rememberCard, walletCard } from "@/lib/customer";
+import { endGoogleCard } from "@/lib/wallet/update";
 import { isEmail, readJoin, sendProblem, type JoinErrors, type Joining } from "@/lib/join-form";
 import { showPhone } from "@/lib/phone";
 import { guest } from "@/lib/supabase";
@@ -103,8 +104,10 @@ export async function deleteData(token: string, contact: string, _: FormState, f
   const card = await cardPage(token);
   const { client, error } = await confirm(contact, form);
   if (!client) return { error };
+  const saved = await walletCard(token);
   const removed = await client.rpc("delete_customer", { p_token: token });
   if (removed.error) return { error: failed(removed.error) };
+  endGoogleCard(saved);
   if (card) await forgetCard(card.join_code);
   redirect("/goodbye");
 }
