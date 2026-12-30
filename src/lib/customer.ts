@@ -13,6 +13,7 @@ export type CardPage = JoinPage & {
   reminders: boolean;
   /** Day and month, as a date in 2000. */
   birthday: string | null;
+  rewards: string[];
   channel: "whatsapp" | "email";
 };
 
@@ -27,6 +28,13 @@ export const cardPage = cache(async (token: string) => {
   if (error) throw error;
   return data;
 });
+
+export type CardVisit = { id: string; visited_on: string; service: string; free: boolean };
+export async function cardVisits(token: string) {
+  const { data, error } = await guest().rpc("card_visits", { p_token: token });
+  if (error) throw error;
+  return data as CardVisit[];
+}
 
 export const joinLink = (code: string) => `${env().APP_URL}/s/${code}`;
 

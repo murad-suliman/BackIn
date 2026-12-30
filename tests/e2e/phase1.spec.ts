@@ -28,7 +28,7 @@ test("A1, S1, I1, R3, M1: owner signs up, invites a barber, the barber joins, th
   await phone.screenshot({ path: "test-results/join.png" });
   await phone.getByRole("button", { name: "Send me a code" }).click();
   await phone.getByLabel("6-digit code").fill("123456");
-  await expect(phone.getByRole("heading", { name: "You are signed in" })).toBeVisible();
+  await expect(phone.getByRole("heading", { name: "Scan a card" })).toBeVisible();
   await expect(phone.getByRole("link", { name: "Staff" })).toHaveCount(0);
 
   for (const path of ["staff", "details"]) {
@@ -36,7 +36,7 @@ test("A1, S1, I1, R3, M1: owner signs up, invites a barber, the barber joins, th
     await expect(phone.getByRole("heading", { name: "Page not found" })).toBeVisible();
   }
   await phone.goto(shop);
-  await expect(phone.getByRole("heading", { name: "You are signed in" })).toBeVisible();
+  await expect(phone.getByRole("heading", { name: "Scan a card" })).toBeVisible();
 
   await page.reload();
   await page.getByRole("button", { name: "Remove Yazan" }).click();
@@ -115,7 +115,7 @@ test("a returning barber and the platform admin land in the right place", async 
   await other.getByLabel("Email or mobile number").fill("085 000 0003");
   await other.getByRole("button", { name: "Send me a code" }).click();
   await other.getByLabel("6-digit code").fill("123456");
-  await expect(other.getByRole("heading", { name: "You are signed in" })).toBeVisible();
+  await expect(other.getByRole("heading", { name: "Scan a card" })).toBeVisible();
 });
 
 test("session cookies are hidden from scripts", async ({ page }) => {

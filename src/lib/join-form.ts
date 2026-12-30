@@ -8,7 +8,7 @@ export type JoinErrors = { name?: string; contact?: string; birthday?: string };
 
 export const isEmail = (contact: string) => contact.includes("@");
 
-function readContact(typed: string) {
+export function readContact(typed: string) {
   if (isEmail(typed)) {
     const email = z.email().max(254).safeParse(typed.toLowerCase());
     return email.success ? { contact: email.data } : { error: t.errors.email };

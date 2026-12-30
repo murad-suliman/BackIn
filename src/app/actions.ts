@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "@/lib/access";
 import { env } from "@/lib/env";
+import { readCents } from "@/lib/money";
 import { parsePhone } from "@/lib/phone";
 import { supabase } from "@/lib/supabase";
 import { t } from "@/messages/en";
@@ -162,5 +163,42 @@ export async function saveProgram(shopId: string, _: FormState, form: FormData):
   });
   if (error) return { error: dbMessage(error) };
   revalidatePath(`/shops/${shopId}`, "layout");
+  return { ok: true };
+}
+
+/** Rows without a price are services the shop does not offer. */
+export async function saveServices(shopId: string, _: FormState, form: FormData): Promise<FormState> {
+  const { client } = await requireUser();
+  const prices = form.getAll("price").map(String);
+  const rows = form.getAll("name").map((name, i) => ({ name: String(name).trim(), price: prices[i]!.trim() })).filter((r) => r.price);
+  const services = rows.map((r) => ({ name: r.name, price_cents: readCents(r.price) }));
+  if (services.some((s) => !s.price_cents)) return { error: t.errors.price };
+  if (services.some((s) => !label.safeParse(s.name).success)) return { error: t.errors.name };
+  if (!services.length || services.length > 20 || new Set(services.map((s) => s.name.toLowerCase())).size < services.length) return { error: t.errors.services };
+  const { error } = await client.rpc("save_services", { p_shop_id: shopId, p_services: services });
+  if (error) return { error: dbMessage(error) };
+  revalidatePath(`/shops/${shopId}`, "layout");
+  return { ok: true };
+}
+
+export async function setOwnerPin(shopId: string, _: FormState, form: FormData): Promise<FormState> {
+  const { client } = await requireUser();
+  const pin = text(form, "pin");
+  if (!/^\d{4}$/.test(pin)) return { error: t.errors.pin };
+  const { error } = await client.rpc("set_owner_pin", { p_shop_id: shopId, p_pin: pin });
+  if (error) return { error: dbMessage(error) };
+  revalidatePath(`/shops/${shopId}/staff`);
+  return { ok: true };
+}
+
+/** `ask` means the visit earned a reward that was already used, so the owner has to say it twice. */
+export async function reverseVisit(visitId: string, _: FormState & { ask?: boolean }, form: FormData): Promise<FormState & { ask?: boolean }> {
+  const { client } = await requireUser();
+  const reason = text(form, "reason");
+  if (!label.safeParse(reason).success) return { error: t.errors.reason };
+  const { data, error } = await client.rpc("reverse_visit", { p_visit_id: visitId, p_reason: reason, p_anyway: form.has("anyway") });
+  if (error) return { error: dbMessage(error) };
+  if (data === "reward_used") return { ask: true };
+  revalidatePath("/shops/[shopId]/visits", "page");
   return { ok: true };
 }

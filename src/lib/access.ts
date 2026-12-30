@@ -26,5 +26,5 @@ export async function requireMember(shopId: string, role?: Role) {
   if (error) throw error;
   const shop = data?.shops as unknown as { id: string; name: string; address: string; phone: string } | null | undefined;
   if (!data || !shop || (role && data.role !== role)) notFound();
-  return { client, shop, role: data.role as Role };
+  return { client, shop, role: data.role as Role, userId };
 }

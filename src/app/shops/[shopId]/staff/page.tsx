@@ -1,4 +1,4 @@
-import { EndAccess, InviteForm } from "@/components/staff";
+import { EndAccess, InviteForm, PinForm } from "@/components/staff";
 import { Screen, TopBar, initials } from "@/components/ui";
 import { requireMember } from "@/lib/access";
 import { t } from "@/messages/en";
@@ -6,9 +6,10 @@ import { t } from "@/messages/en";
 export default async function Staff({ params }: PageProps<"/shops/[shopId]/staff">) {
   const { shopId } = await params;
   const { client, shop } = await requireMember(shopId, "owner");
-  const [members, invites] = await Promise.all([
+  const [members, invites, pin] = await Promise.all([
     client.from("shop_members").select("id, display_name").eq("shop_id", shop.id).eq("role", "barber").is("removed_at", null).order("created_at"),
     client.from("shop_invites").select("id, name, expires_at").eq("shop_id", shop.id).is("accepted_at", null).is("cancelled_at", null).order("created_at"),
+    client.rpc("has_owner_pin", { p_shop_id: shop.id }),
   ]);
   if (members.error) throw members.error;
   if (invites.error) throw invites.error;
@@ -44,6 +45,7 @@ export default async function Staff({ params }: PageProps<"/shops/[shopId]/staff
           </ul>
         )}
         <InviteForm shopId={shop.id} />
+        <PinForm shopId={shop.id} isSet={pin.data === true} />
       </Screen>
     </>
   );

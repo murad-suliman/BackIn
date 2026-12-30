@@ -1,6 +1,6 @@
 "use client";
 import { useActionState, useState } from "react";
-import { createInvite, endAccess } from "@/app/actions";
+import { createInvite, endAccess, setOwnerPin } from "@/app/actions";
 import { t } from "@/messages/en";
 import { Field, Problem, Submit } from "./form";
 
@@ -30,6 +30,20 @@ export function InviteForm({ shopId }: { shopId: string }) {
         <Submit className="btn btn-plain">{t.staff.submit}</Submit>
       </form>
     </>
+  );
+}
+
+export function PinForm({ shopId, isSet }: { shopId: string; isSet: boolean }) {
+  const [state, save] = useActionState(setOwnerPin.bind(null, shopId), {});
+  return (
+    <form action={save} className="card flex flex-col gap-4" noValidate>
+      <h2 className="font-semibold">{t.pin.title}</h2>
+      <p>{t.pin.lead}</p>
+      <p className="text-sm text-muted">{isSet ? t.pin.set : t.pin.none}</p>
+      <Field label={t.pin.label} name="pin" type="password" inputMode="numeric" autoComplete="off" maxLength={4} error={state.error} />
+      {state.ok && <p role="status">{t.pin.saved}</p>}
+      <Submit className="btn btn-plain">{t.pin.submit}</Submit>
+    </form>
   );
 }
 

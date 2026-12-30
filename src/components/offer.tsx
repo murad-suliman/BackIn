@@ -10,7 +10,7 @@ type Offer = { stamps: number; reward: string; color: string };
 type ChoicesProps = { label: string; options: (string | number)[]; value: string | number; pick: (value: string) => void };
 
 /** Buttons, not radios: React resets a form after saving, and radios would show the wrong choice. */
-const Choices = ({ label, options, value, pick }: ChoicesProps) => (
+export const Choices = ({ label, options, value, pick }: ChoicesProps) => (
   <div role="group" aria-label={label} className="flex flex-wrap gap-2">
     <p className="basis-full font-semibold">{label}</p>
     {options.map((o) => (

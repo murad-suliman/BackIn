@@ -87,3 +87,14 @@ export async function codeAccount(login: { email: string } | { phone: string }) 
   await admin.auth.admin.updateUserById(session.id, { user_metadata: { purpose: "customer" } });
   return session;
 }
+
+/** Saves the price list and returns the ID of each service by name. */
+export async function services(owner: Session, shopId: string, list: Record<string, number> = { Haircut: 2200, "Skin fade": 2800 }) {
+  const { error } = await owner.client.rpc("save_services", {
+    p_shop_id: shopId,
+    p_services: Object.entries(list).map(([name, price_cents]) => ({ name, price_cents })),
+  });
+  if (error) throw error;
+  const { data } = await owner.client.from("services").select("id, name").eq("shop_id", shopId).is("archived_at", null).order("position");
+  return Object.fromEntries(data!.map((s) => [s.name, s.id])) as Record<string, string>;
+}

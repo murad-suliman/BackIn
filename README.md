@@ -2,8 +2,9 @@
 
 White-label digital loyalty for barbershops. Next.js, TypeScript and PostgreSQL on Supabase.
 
-**Status:** phase 2 of 8. Accounts, roles and tenant isolation ([tests](docs/phase-1-acceptance.md)); customers join from a
-QR code and get a card in the browser ([tests](docs/phase-2-acceptance.md)).
+**Status:** phase 3 of 8. Accounts, roles and tenant isolation ([tests](docs/phase-1-acceptance.md)); customers join from a
+QR code and get a card in the browser ([tests](docs/phase-2-acceptance.md)); barbers scan it, add stamps and redeem
+rewards, also without internet ([tests](docs/phase-3-acceptance.md)).
 
 ## Run it
 
@@ -19,13 +20,14 @@ npm run dev                      # http://localhost:3000
 - Owner codes arrive in the local mailbox at http://127.0.0.1:54324.
 - Barber and customer codes: use `085 000 0002` or `085 000 0003`; the code is always `123456`. No real message is sent.
 - Customers: save an offer under "Loyalty card and QR code", then open the join link.
+- Scanning: the browser gives the camera to `localhost` and https pages only.
 - To become platform admin, sign up, then run in the database:
   `insert into platform_admins select id from auth.users where email = 'you@example.com';`
 
 ## Test it
 
 ```sh
-npm test              # isolation, roles, staff, customers. Wipes the local database
+npm test              # isolation, roles, staff, customers, visits. Wipes the local database
 npm run build && npm run test:e2e
 ```
 
@@ -56,6 +58,9 @@ A new table needs row level security, a `select` policy and an explicit grant. T
       without changing existing rows. Marketing by SMS would need new consent that names it.
 - [ ] Let an owner invite a barber by email. Invites only take a phone number today, so a barber without WhatsApp could
       not get a code.
+- [ ] Put the email provider's key in Supabase Vault as `resend_api_key`, so reward codes can be sent by email.
+- [ ] Deleting a customer also deletes their code requests, so joining and deleting in a loop gets around the daily code
+      limits. Keep a count that survives the deletion.
 - [ ] Two-step sign-in for the platform admin account.
 - [ ] Rate limits per visitor: sign-in requests reach Supabase from our server, so its per-IP limits are shared by
       all users, and one abuser could block sign-in for everyone.
