@@ -43,7 +43,7 @@ beforeAll(async () => {
   // Same person, both shops: two separate customer records.
   await offer(a, shopA);
   await offer(b, shopB);
-  for (const shop of [shopA, shopB]) await join(shop, { phone: "+353850000020", wording: "I agree." });
+  for (const shop of [shopA, shopB]) await join(shop, { contact: "+353850000020", wording: "I agree." });
   barberMember = (await db.query("select id from public.shop_members where user_id = $1", [barber.id])).rows[0].id;
 });
 
@@ -117,7 +117,7 @@ describe("tenant isolation", () => {
       ["accept_invite", { p_token: shopA }],
       ["remove_member", { p_member_id: shopA }],
       ["save_program", { p_shop_id: shopA, p_stamps: 5, p_reward: "X", p_color: "#000000" }],
-      ["complete_join", { p_code: "x", p_first_name: "X", p_phone: "+353850000099", p_email: null, p_wording: null, p_wording_version: null }],
+      ["complete_join", { p_code: "x", p_name: "X", p_contact: "+353850000099", p_wording: null, p_wording_version: null }],
       ["delete_customer", { p_token: "x" }],
     ] as const) {
       expect((await visitor().rpc(fn, args)).error?.code, fn).toBe("42501");

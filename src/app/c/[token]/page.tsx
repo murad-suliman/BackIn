@@ -14,10 +14,11 @@ export default async function Card({ params, searchParams }: PageProps<"/c/[toke
   const { welcome } = await searchParams;
   const card = await cardPage(token);
   if (!card) return <Unavailable />;
+  const called = card.name.split(" ")[0]!;
   return (
     <Screen>
       <h1 className={welcome ? "text-2xl font-bold" : "sr-only"}>
-        {welcome === "new" ? t.card.ready(card.first_name) : welcome ? t.card.back(card.first_name) : card.shop_name}
+        {welcome === "new" ? t.card.ready(called) : welcome ? t.card.back(called) : card.shop_name}
       </h1>
       <LoyaltyCard name={card.shop_name} color={card.color} stamps={card.stamps} needed={card.stamps_needed} reward={card.reward} />
       <section className="card flex flex-col items-center gap-2">

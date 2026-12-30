@@ -7,7 +7,7 @@ import { cookieOptions, guest } from "./supabase";
 export type JoinPage = { shop_name: string; color: string; stamps_needed: number; reward: string };
 export type CardPage = JoinPage & {
   join_code: string;
-  first_name: string;
+  name: string;
   stamps: number;
   scan_code: string;
   reminders: boolean;

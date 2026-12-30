@@ -1,41 +1,29 @@
 "use server";
-import type { AuthError, PostgrestError } from "@supabase/supabase-js";
+import type { PostgrestError } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { z } from "zod";
 import { cardPage, forgetCard, joinPage, rememberCard } from "@/lib/customer";
-import { parsePhone, showPhone } from "@/lib/phone";
+import { isEmail, readJoin, sendProblem, type JoinErrors, type Joining } from "@/lib/join-form";
+import { showPhone } from "@/lib/phone";
 import { guest } from "@/lib/supabase";
 import { t } from "@/messages/en";
 import type { FormState } from "./actions";
 
-/** What the join form holds. It travels through the browser, so it is checked again with the code. */
-export type Joining = { name: string; mobile: string; email: string | null; agreed: boolean };
-export type JoinState = { error?: string; values?: Joining; sentTo?: string };
+export type JoinState = { error?: string; errors?: JoinErrors; values?: Joining; sentTo?: string };
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
 
-function failed(error: AuthError | PostgrestError) {
+function failed(error: PostgrestError) {
   if (error.message === "code_limit") return t.errors.code_limit;
-  if ("status" in error && error.status === 429) return t.errors.wait;
   console.error("customer", error.code);
   return t.errors.generic;
 }
 
-function check(values: Joining) {
-  if (!z.string().min(1).max(80).safeParse(values.name).success) return { error: t.errors.name };
-  const phone = parsePhone(values.mobile, { mobile: true });
-  if (!phone) return { error: t.errors.mobile };
-  const email = values.email?.toLowerCase() ?? null;
-  if (email !== null && !z.email().max(254).safeParse(email).success) return { error: t.errors.email };
-  return { phone, email };
-}
-
 /** Supabase needs an account to check a code. The mark lets the database delete it as soon as the code is used. */
-const sendCode = (to: { phone: string; email: string | null }) => {
+const sendCode = (contact: string) => {
   const data = { purpose: "customer" };
   return guest().auth.signInWithOtp(
-    to.email ? { email: to.email, options: { data } } : { phone: to.phone, options: { data, channel: "whatsapp" } },
+    isEmail(contact) ? { email: contact, options: { data } } : { phone: contact, options: { data, channel: "whatsapp" } },
   );
 };
 
@@ -44,39 +32,36 @@ async function confirm(contact: string, form: FormData) {
   const client = guest();
   const token = text(form, "code").replace(/\D/g, "");
   const { error } = await client.auth.verifyOtp(
-    contact.includes("@") ? { email: contact, token, type: "email" } : { phone: contact, token, type: "sms" },
+    isEmail(contact) ? { email: contact, token, type: "email" } : { phone: contact, token, type: "sms" },
   );
   return error ? { error: error.status === 429 ? t.errors.wait : t.errors.code } : { client };
 }
 
 export async function requestCard(code: string, _: JoinState, form: FormData): Promise<JoinState> {
-  const values: Joining = {
-    name: text(form, "name"),
-    mobile: text(form, "mobile"),
-    email: form.has("email") ? text(form, "email") : null,
-    agreed: form.has("agreed"),
-  };
-  const checked = check(values);
-  if (checked.error !== undefined) return { error: checked.error, values };
-  const asked = await guest().rpc("request_join", { p_code: code, p_contact: checked.email ?? checked.phone });
+  const values: Joining = { name: text(form, "name"), contact: text(form, "contact"), agreed: form.has("agreed") };
+  const { ok, errors } = readJoin(values);
+  if (errors) return { errors, values };
+  const asked = await guest().rpc("request_join", { p_code: code, p_contact: ok.contact });
   if (asked.error) return { error: failed(asked.error), values };
-  const { error } = await sendCode(checked);
-  if (error) return { error: failed(error), values };
-  return { values, sentTo: checked.email ?? showPhone(checked.phone) };
+  const { error } = await sendCode(ok.contact);
+  if (error) {
+    console.error("customer code", error.code, error.status);
+    return { errors: { contact: sendProblem(ok.contact, error) }, values };
+  }
+  return { values, sentTo: isEmail(ok.contact) ? ok.contact : showPhone(ok.contact) };
 }
 
 export async function getCard(code: string, values: Joining, _: FormState, form: FormData): Promise<FormState> {
-  const checked = check(values);
+  const { ok } = readJoin(values);
   const shop = await joinPage(code);
-  if (checked.error !== undefined || !shop) return { error: t.errors.generic };
-  const { client, error } = await confirm(checked.email ?? checked.phone, form);
+  if (!ok || !shop) return { error: t.errors.generic };
+  const { client, error } = await confirm(ok.contact, form);
   if (!client) return { error };
   const joined = await client
     .rpc("complete_join", {
       p_code: code,
-      p_first_name: values.name,
-      p_phone: checked.phone,
-      p_email: checked.email,
+      p_name: ok.name,
+      p_contact: ok.contact,
       p_wording: values.agreed === true ? t.customer.consent(shop.shop_name) : null,
       p_wording_version: values.agreed === true ? t.customer.consentVersion : null,
     })
@@ -103,9 +88,8 @@ export async function setReminders(token: string, on: boolean, _: FormState): Pr
 export async function requestDelete(token: string, _: JoinState): Promise<JoinState> {
   const { data: contact, error } = await guest().rpc("request_delete", { p_token: token });
   if (error) return { error: failed(error) };
-  const isEmail = contact.includes("@");
-  const sent = await sendCode({ phone: contact, email: isEmail ? contact : null });
-  return sent.error ? { error: failed(sent.error) } : { sentTo: contact };
+  const sent = await sendCode(contact);
+  return sent.error ? { error: sendProblem(contact, sent.error) } : { sentTo: contact };
 }
 
 export async function deleteData(token: string, contact: string, _: FormState, form: FormData): Promise<FormState> {

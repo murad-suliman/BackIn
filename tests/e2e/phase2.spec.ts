@@ -26,9 +26,9 @@ async function publish(page: Page) {
   return page.getByLabel("Or share this link").inputValue();
 }
 
-async function fillIn(page: Page, name: string, mobile: string) {
-  await page.getByLabel("First name").fill(name);
-  await page.getByLabel("Mobile number").fill(mobile);
+async function fillIn(page: Page, name: string, contact: string) {
+  await page.getByLabel("Full name").fill(name);
+  await page.getByLabel("Mobile or email").fill(contact);
 }
 
 test("P1, J1, J2, K4, C1, C3, D1: from the QR code to a card, back again on a new phone, then deleted", async ({ page, browser }) => {
@@ -44,7 +44,7 @@ test("P1, J1, J2, K4, C1, C3, D1: from the QR code to a card, back again on a ne
   await first.getByRole("link", { name: "Terms and privacy" }).click();
   await expect(first.getByText("Royal Barber is responsible for your data")).toBeVisible();
   await first.getByRole("link", { name: "Back" }).click();
-  await fillIn(first, "Seán", "085 000 0002");
+  await fillIn(first, "Seán Byrne", "085 000 0002");
   await first.getByRole("button", { name: "Get my card" }).click();
   await expect(first.getByText("We sent it on WhatsApp to +353 85 000 0002")).toBeVisible();
   await shot(first, "customer-code");
@@ -89,31 +89,52 @@ test("P1, J1, J2, K4, C1, C3, D1: from the QR code to a card, back again on a ne
   await expect(first.getByText("You already have a card")).toHaveCount(0);
 });
 
-test("J4, J7: a customer without WhatsApp switches to email and keeps what they typed", async ({ page, browser }) => {
+test("J4, J7, J11: errors sit under the wrong field, and an email in the same field gets its code by email", async ({ page, browser }) => {
   await ownerWithShop(page, "owner@example.com", "Royal Barber");
   const customer = await phone(browser);
   await customer.goto(await publish(page));
-  await fillIn(customer, "Eve", "123");
+  const name = customer.getByLabel("Full name");
+  const contact = customer.getByLabel("Mobile or email");
+  const send = () => customer.getByRole("button", { name: "Get my card" }).click();
+
+  await fillIn(customer, "12", "123");
   await customer.getByRole("checkbox").check();
-  await customer.getByRole("button", { name: "Get my card" }).click();
-  await expect(customer.getByRole("alert").filter({ hasText: "valid mobile" })).toBeVisible();
-  await expect(customer.getByLabel("First name")).toHaveValue("Eve");
+  await send();
+  await expect(name).toHaveAccessibleDescription(/Enter your full name/);
+  await expect(contact).toHaveAccessibleDescription(/Enter a valid mobile number/);
+  await shot(customer, "customer-errors");
+  await expect(name).toHaveValue("12");
   await expect(customer.getByRole("checkbox")).toBeChecked();
-  await customer.getByLabel("Mobile number").fill("085 000 0003");
-  await customer.getByRole("button", { name: "Get my card" }).click();
-  await customer.getByRole("button", { name: "No WhatsApp? Use email" }).click();
-  await expect(customer.getByLabel("Mobile number")).toHaveValue("085 000 0003");
-  await customer.getByLabel("Email", { exact: true }).fill("Eve@example.com");
-  await shot(customer, "customer-email");
-  await customer.getByRole("button", { name: "Get my card" }).click();
+
+  await fillIn(customer, "Eve Ryan", "eve@");
+  await send();
+  await expect(contact).toHaveAccessibleDescription(/Enter a valid email address/);
+  await expect(name).not.toHaveAttribute("aria-invalid", "true");
+
+  // Looks right, but no message can be sent: only the test numbers work without a provider.
+  await contact.fill("085 123 4567");
+  await send();
+  await expect(contact).toHaveAccessibleDescription(/could not send a code to this number/);
+  await expect(customer.getByText("That did not work")).toHaveCount(0);
+
+  await contact.fill("Eve@example.com");
+  await send();
   await expect(customer.getByText("We sent it by email to eve@example.com")).toBeVisible();
   const code = await emailedCode("eve@example.com");
   await customer.getByLabel("6-digit code").fill(code === "000000" ? "111111" : "000000");
   await expect(customer.getByText("That code is wrong or has expired")).toBeVisible();
-  await customer.getByLabel("6-digit code").fill(code);
+  await customer.getByRole("button", { name: "Change details or send again" }).click();
+  await expect(contact).toHaveValue("Eve@example.com");
+  await customer.waitForTimeout(1100); // Supabase leaves a gap between two emails to one address: 1 second locally.
+  await send();
+  await expect(customer.getByText("We sent it by email to eve@example.com")).toBeVisible();
+  await expect
+    .poll(async () => (await (await fetch(`${MAILPIT}/search?query=${encodeURIComponent("to:eve@example.com")}`)).json()).messages.length)
+    .toBe(2);
+  await customer.getByLabel("6-digit code").fill(await emailedCode("eve@example.com"));
   await expect(customer.getByRole("heading", { name: "Your card is ready, Eve" })).toBeVisible();
-  const saved = await db.query("select channel, phone_confirmed, reminders from public.customers");
-  expect(saved.rows).toEqual([{ channel: "email", phone_confirmed: false, reminders: true }]);
+  const saved = await db.query("select full_name, channel, phone, reminders from public.customers");
+  expect(saved.rows).toEqual([{ full_name: "Eve Ryan", channel: "email", phone: null, reminders: true }]);
 });
 
 test("J9: an owner who tries their own QR code stays signed in", async ({ page }) => {

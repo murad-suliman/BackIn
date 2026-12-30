@@ -1,5 +1,5 @@
 "use client";
-import type { ComponentProps } from "react";
+import { useId, type ComponentProps } from "react";
 import { useFormStatus } from "react-dom";
 
 export function Submit({ children, className = "btn", style }: Pick<ComponentProps<"button">, "children" | "className" | "style">) {
@@ -11,16 +11,31 @@ export function Submit({ children, className = "btn", style }: Pick<ComponentPro
   );
 }
 
-export function Field({ label, ...input }: { label: string } & ComponentProps<"input">) {
+type FieldProps = { label: string; note?: string; error?: string } & ComponentProps<"input">;
+
+/** `error` replaces `note` under the input, and screen readers announce it with the field. */
+export function Field({ label, note, error, ...input }: FieldProps) {
+  const id = useId();
+  const below = error ?? note;
   return (
-    <label className="flex flex-col gap-1.5 text-[15px] font-semibold">
-      {label}
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-[15px] font-semibold">
+        {label}
+      </label>
       <input
         required
         {...input}
-        className="min-h-13 w-full rounded-xl border border-[#8a919e] bg-white px-3.5 text-[17px] font-normal read-only:bg-page"
+        id={id}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={below ? `${id}-below` : undefined}
+        className="min-h-13 w-full rounded-xl border border-[#8a919e] bg-white px-3.5 text-[17px] read-only:bg-page aria-invalid:border-2 aria-invalid:border-danger"
       />
-    </label>
+      {below && (
+        <p id={`${id}-below`} role={error ? "alert" : undefined} className={`text-sm ${error ? "font-semibold text-danger" : "text-muted"}`}>
+          {below}
+        </p>
+      )}
+    </div>
   );
 }
 

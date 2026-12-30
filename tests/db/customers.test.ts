@@ -21,11 +21,11 @@ const barber = async () => {
 
 describe("the offer", () => {
   it("P1, P2: a change applies to new cards only, and saving the same offer adds no version", async () => {
-    const first = await join(shop, { phone: PHONE });
+    const first = await join(shop, { contact: PHONE });
     await offer(owner, shop);
     expect(await count("public.programs")).toBe(1);
     await offer(owner, shop, 8, "Free beard trim");
-    const second = await join(shop, { phone: "+353850000021" });
+    const second = await join(shop, { contact: "+353850000021" });
     expect(await card(first.view_token)).toMatchObject({ stamps_needed: 5, reward: "Free haircut" });
     expect(await card(second.view_token)).toMatchObject({ stamps_needed: 8, reward: "Free beard trim" });
     const { data } = await visitor().rpc("join_page", { p_code: code });
@@ -51,19 +51,19 @@ describe("the offer", () => {
       expect((await visitor().rpc("join_page", { p_code })).data).toEqual([]);
       expect((await visitor().rpc("request_join", { p_code, p_contact: PHONE })).error?.message).toBe("not_available");
     }
-    await expect(join((await db.query("select id from public.shops where join_code = $1", [empty])).rows[0].id, { phone: PHONE }))
+    await expect(join((await db.query("select id from public.shops where join_code = $1", [empty])).rows[0].id, { contact: PHONE }))
       .rejects.toMatchObject({ message: "not_available" });
   });
 });
 
 describe("joining", () => {
   it("J1, J2, K4: the same number gets the same card back", async () => {
-    const first = await join(shop, { phone: PHONE });
-    const again = await join(shop, { phone: PHONE, name: "Someone else" });
+    const first = await join(shop, { contact: PHONE });
+    const again = await join(shop, { contact: PHONE, name: "Someone else" });
     expect(first.is_new).toBe(true);
     expect(again).toEqual({ view_token: first.view_token, is_new: false });
     const page = (await card(first.view_token))!;
-    expect(page).toMatchObject({ shop_name: "Royal Barber", first_name: "Sean", stamps: 0, stamps_needed: 5, reminders: false });
+    expect(page).toMatchObject({ shop_name: "Royal Barber", name: "Sean Byrne", stamps: 0, stamps_needed: 5, reminders: false });
     expect(page.scan_code).not.toBe(first.view_token);
     expect(Object.keys(page)).not.toContain("phone");
     expect(await count("public.cards")).toBe(1);
@@ -73,47 +73,39 @@ describe("joining", () => {
     const b = await user({ email: "b@example.com" });
     const shopB = await newShop(b, "Shop B");
     await offer(b, shopB);
-    const one = await join(shop, { phone: PHONE });
-    const two = await join(shopB, { phone: PHONE });
+    const one = await join(shop, { contact: PHONE });
+    const two = await join(shopB, { contact: PHONE });
     expect(two.is_new).toBe(true);
     expect(two.view_token).not.toBe(one.view_token);
     expect((await b.client.from("customers").select("shop_id")).data).toEqual([{ shop_id: shopB }]);
   });
 
-  it("J4, J5: an email opens only the card made with that email", async () => {
-    const real = await join(shop, { phone: PHONE });
-    const other = await join(shop, { name: "Eve", phone: PHONE, email: "eve@example.com" });
-    expect(other.is_new).toBe(true);
-    expect(other.view_token).not.toBe(real.view_token);
-    expect((await join(shop, { phone: "+353850000099", email: "eve@example.com" })).view_token).toBe(other.view_token);
-    expect((await join(shop, { phone: PHONE })).view_token).toBe(real.view_token);
-    const { data } = await owner.client.from("customers").select("first_name, channel, phone_confirmed").order("created_at");
+  it("J4, J5: a number and an email are two cards, and each opens only with its own code", async () => {
+    const byPhone = await join(shop, { contact: PHONE });
+    const byEmail = await join(shop, { name: "Eve Ryan", contact: "eve@example.com" });
+    expect(byEmail.is_new).toBe(true);
+    expect(byEmail.view_token).not.toBe(byPhone.view_token);
+    expect(await join(shop, { contact: "eve@example.com" })).toEqual({ view_token: byEmail.view_token, is_new: false });
+    const { data } = await owner.client.from("customers").select("full_name, channel, phone, email").order("created_at");
     expect(data).toEqual([
-      { first_name: "Sean", channel: "whatsapp", phone_confirmed: true },
-      { first_name: "Eve", channel: "email", phone_confirmed: false },
+      { full_name: "Sean Byrne", channel: "whatsapp", phone: PHONE, email: null },
+      { full_name: "Eve Ryan", channel: "email", phone: null, email: "eve@example.com" },
     ]);
-  });
-
-  it("J5: an unconfirmed number does not stop its real holder from joining later", async () => {
-    const early = await join(shop, { name: "Eve", phone: PHONE, email: "eve@example.com" });
-    const real = await join(shop, { phone: PHONE });
-    expect(real.is_new).toBe(true);
-    expect(real.view_token).not.toBe(early.view_token);
   });
 
   it("J6: joining needs the number or email that was confirmed", async () => {
     const other = await codeAccount({ phone: "353850000021" });
-    await expect(join(shop, { phone: PHONE, as: other })).rejects.toMatchObject({ message: "not_allowed" });
-    await expect(join(shop, { phone: "+353850000021", email: "eve@example.com", as: other })).rejects.toMatchObject({ message: "not_allowed" });
+    await expect(join(shop, { contact: PHONE, as: other })).rejects.toMatchObject({ message: "not_allowed" });
+    await expect(join(shop, { contact: "eve@example.com", as: other })).rejects.toMatchObject({ message: "not_allowed" });
     expect(await count("public.customers")).toBe(0);
   });
 
   it("J9, D3: staff keep their account, and customers are left with none", async () => {
     const b = await barber();
-    await join(shop, { phone: "+353850000010", as: b });
-    await join(shop, { phone: "+353850000001", email: "owner@example.com", as: owner });
+    await join(shop, { contact: "+353850000010", as: b });
+    await join(shop, { contact: "owner@example.com", as: owner });
     expect((await b.client.from("shops").select("id")).data).toEqual([{ id: shop }]);
-    await join(shop, { phone: PHONE });
+    await join(shop, { contact: PHONE });
     expect((await db.query("select phone from auth.users where phone = '353850000020'")).rows).toEqual([]);
     expect(await count("auth.users")).toBe(2);
   });
@@ -121,13 +113,13 @@ describe("joining", () => {
   it("J9: a member of staff is kept even if their account is marked as a customer's", async () => {
     const b = await barber();
     await b.client.auth.updateUser({ data: { purpose: "customer" } });
-    await join(shop, { phone: "+353850000010", as: b });
+    await join(shop, { contact: "+353850000010", as: b });
     expect((await b.client.from("shops").select("id")).data).toEqual([{ id: shop }]);
   });
 
   it("J10: joining twice at once makes one card", async () => {
     const b = await barber();
-    const both = await Promise.all([1, 2].map(() => join(shop, { phone: "+353850000010", as: b })));
+    const both = await Promise.all([1, 2].map(() => join(shop, { contact: "+353850000010", as: b })));
     expect(both[0]!.view_token).toBe(both[1]!.view_token);
     expect(both.filter((x) => x.is_new)).toHaveLength(1);
     expect(await count("public.customers")).toBe(1);
@@ -159,7 +151,7 @@ describe("codes", () => {
     const client = visitor();
     expect((await client.auth.verifyOtp({ phone: "+353850000002", token: "123456", type: "sms" })).error).toBeNull();
     const { data } = await client.rpc("complete_join", {
-      p_code: code, p_first_name: "Sean", p_phone: "+353850000002", p_email: null, p_wording: null, p_wording_version: null,
+      p_code: code, p_name: "Sean Byrne", p_contact: "+353850000002", p_wording: null, p_wording_version: null,
     });
     expect(data).toMatchObject([{ is_new: true }]);
     expect((await db.query("select 1 from auth.users where phone = '353850000002'")).rows).toEqual([]);
@@ -175,7 +167,7 @@ describe("the card", () => {
   });
 
   it("K2, K3: owners never read the secret link or the personal code, and barbers read no customers", async () => {
-    await join(shop, { phone: PHONE, wording: "I agree." });
+    await join(shop, { contact: PHONE, wording: "I agree." });
     expect((await owner.client.from("cards").select("id, stamps")).data).toHaveLength(1);
     for (const column of ["view_token", "scan_code", "*"]) {
       expect((await owner.client.from("cards").select(column)).error?.code, column).toBe("42501");
@@ -188,12 +180,12 @@ describe("the card", () => {
   });
 
   it("C1 to C4: consent is recorded, can be stopped with the link, and an empty box changes nothing", async () => {
-    const { view_token } = await join(shop, { phone: PHONE });
+    const { view_token } = await join(shop, { contact: PHONE });
     expect((await card(view_token))!.reminders).toBe(false);
     expect(await count("public.consents")).toBe(0);
 
-    await join(shop, { phone: PHONE, wording: "I agree to Royal Barber." });
-    await join(shop, { phone: PHONE });
+    await join(shop, { contact: PHONE, wording: "I agree to Royal Barber." });
+    await join(shop, { contact: PHONE });
     expect((await card(view_token))!.reminders).toBe(true);
 
     const off = { p_token: view_token, p_on: false, p_wording: "I agree to Royal Barber.", p_wording_version: "test-1" };
@@ -205,7 +197,7 @@ describe("the card", () => {
   });
 
   it("D1, D2: deleting needs the code as well as the link, and leaves no name or contact", async () => {
-    const { view_token } = await join(shop, { phone: PHONE, wording: "I agree." });
+    const { view_token } = await join(shop, { contact: PHONE, wording: "I agree." });
     const stranger = await codeAccount({ phone: "353850000021" });
     const remove = (s: Session) => s.client.rpc("delete_customer", { p_token: view_token });
     expect((await remove(stranger)).error?.message).toBe("not_allowed");

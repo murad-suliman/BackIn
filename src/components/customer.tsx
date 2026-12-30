@@ -1,8 +1,9 @@
 "use client";
 import Link from "next/link";
 import { useActionState, useState } from "react";
-import { deleteData, getCard, requestCard, requestDelete, setReminders, type Joining, type JoinState } from "@/app/customer-actions";
+import { deleteData, getCard, requestCard, requestDelete, setReminders, type JoinState } from "@/app/customer-actions";
 import { brand } from "@/lib/color";
+import { isEmail, type Joining } from "@/lib/join-form";
 import { t } from "@/messages/en";
 import { CodeStep } from "./code-flow";
 import { Field, Problem, Submit } from "./form";
@@ -17,16 +18,10 @@ export function JoinCard({ shop }: { shop: Shop }) {
 
 function JoinSteps({ shop, initial, restart }: { shop: Shop; initial?: Joining; restart: (values: Joining) => void }) {
   const [state, send] = useActionState<JoinState, FormData>(requestCard.bind(null, shop.code), { values: initial });
-  const [byEmail, setByEmail] = useState(initial ? initial.email !== null : false);
   const v = state.values;
   if (state.sentTo && v) {
     return (
-      <CodeStep verify={getCard.bind(null, shop.code, v)} sent={t.customer.sent(state.sentTo, v.email !== null)}>
-        {v.email === null && (
-          <button type="button" className="btn-link" onClick={() => restart({ ...v, email: "" })}>
-            {t.customer.noWhatsApp}
-          </button>
-        )}
+      <CodeStep verify={getCard.bind(null, shop.code, v)} sent={t.customer.sent(state.sentTo, isEmail(state.sentTo))}>
         <button type="button" className="btn-link" onClick={() => restart(v)}>
           {t.customer.again}
         </button>
@@ -35,10 +30,18 @@ function JoinSteps({ shop, initial, restart }: { shop: Shop; initial?: Joining; 
   }
   return (
     <form action={send} className="flex flex-col gap-4" noValidate>
-      <Field label={t.customer.name} name="name" autoComplete="given-name" maxLength={80} defaultValue={v?.name} />
-      <Field label={t.customer.mobile} name="mobile" type="tel" autoComplete="tel" defaultValue={v?.mobile} />
-      {byEmail && <Field label={t.customer.email} name="email" type="email" autoComplete="email" defaultValue={v?.email ?? ""} />}
-      <p className="text-sm text-muted">{byEmail ? t.customer.emailNote : t.customer.whatsAppNote}</p>
+      <Field label={t.customer.name} name="name" autoComplete="name" maxLength={80} defaultValue={v?.name} error={state.errors?.name} />
+      <Field
+        label={t.customer.contact}
+        name="contact"
+        inputMode="email"
+        autoComplete="tel"
+        autoCapitalize="none"
+        maxLength={254}
+        defaultValue={v?.contact}
+        error={state.errors?.contact}
+        note={t.customer.contactNote}
+      />
       <label className="flex items-start gap-3 text-[15px]">
         <input type="checkbox" name="agreed" defaultChecked={v?.agreed} className="size-6.5 shrink-0 accent-navy" />
         <span>
@@ -47,9 +50,6 @@ function JoinSteps({ shop, initial, restart }: { shop: Shop; initial?: Joining; 
       </label>
       <Problem>{state.error}</Problem>
       <Submit style={brand(shop.color)}>{t.customer.submit}</Submit>
-      <button type="button" className="btn-link" onClick={() => setByEmail(!byEmail)}>
-        {byEmail ? t.customer.useWhatsApp : t.customer.useEmail}
-      </button>
       <p className="text-sm text-muted">
         {t.customer.legal}{" "}
         <Link href={`/s/${shop.code}/terms`} className="font-semibold text-navy underline underline-offset-3">
@@ -92,7 +92,7 @@ export function DeleteData({ token }: { token: string }) {
   return (
     <section className="card">
       {state.sentTo ? (
-        <CodeStep verify={deleteData.bind(null, token, state.sentTo)} sent={t.customer.sent(state.sentTo, state.sentTo.includes("@"))}>
+        <CodeStep verify={deleteData.bind(null, token, state.sentTo)} sent={t.customer.sent(state.sentTo, isEmail(state.sentTo))}>
           {keep}
         </CodeStep>
       ) : (

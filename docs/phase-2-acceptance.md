@@ -11,13 +11,14 @@ Written before the code. Source: the approved V1 spec, screens and pre-build rep
 | P1 | An owner chooses stamps, reward and colour, and saves | The join page works, and the owner sees its QR code and link | db, e2e |
 | P2 | An owner changes the offer later | New cards use it. Cards in progress keep the terms they started with | db |
 | P3 | A barber, or another shop's owner, changes the offer | Rejected | db |
-| J1 | A new customer enters a name and mobile, then the WhatsApp code | Their card opens with 0 stamps. No app and no password | db, e2e |
+| J1 | A new customer enters a full name and a mobile, then the WhatsApp code | Their card opens with 0 stamps. No app and no password | db, e2e |
 | J2 | The same number joins the same shop again, on another phone | The same card comes back, not a second one | db, e2e |
 | J3 | The same number joins another shop | A separate card. Neither shop can see the other | db |
-| J4 | A customer without WhatsApp uses email | The code arrives by email and the card opens. The mobile stays marked as not confirmed | db, e2e |
-| J5 | Someone confirms their own email but types another person's mobile | They get their own empty card, never the other person's | db |
+| J4 | A customer types an email in the same field | The code goes by email instead, and the card opens. No mobile is asked for | db, e2e |
+| J5 | A number and an email join the same shop | Two cards. Each opens only with its own code | db |
 | J6 | Someone calls the join function without a code, or with a number they did not confirm | Rejected | db |
-| J7 | A wrong code, a wrong number or an empty name | No card, and the form says why and keeps what was typed | e2e |
+| J7 | A wrong name, number, email or code | No card. The message is under the field that is wrong, and what was typed stays | unit, e2e |
+| J11 | The number or email looks right, but the code cannot be sent to it | The message names the number or the email, not "that did not work" | unit, e2e |
 | J8 | The join link is unknown, or the shop has not saved its offer | "Not available", and nothing about the shop | db, e2e |
 | J9 | An owner or barber joins as a customer on their own phone | They stay signed in to their shop | db, e2e |
 | J10 | The same join is sent twice at once | One customer and one card | db |
@@ -35,10 +36,14 @@ Written before the code. Source: the approved V1 spec, screens and pre-build rep
 | D2 | Someone holding only the card link tries to delete | Rejected without the code | db |
 | D3 | A customer finishes joining | No sign-in account is left behind for them | db |
 
+Changed on 30 December 2026 after the first trial: the form has two fields, full name and "mobile or email". What is
+typed decides the channel. Before, there was a mobile field and a switch that added an email field.
+
 Decisions made while building, open to change:
 
 - A customer has no account. After the code, the card opens from a secret link that the phone keeps.
 - The colour and the offer are on one simple page for now. Services, prices, validity, logo and poster come with
   the setup steps in phase 5.
+- One word is accepted as a full name, because some people have only one.
 - Someone who first joined on WhatsApp and later uses email gets a second card. The page does not say that the
   number is already known, because that would tell a stranger who the shop's customers are.
