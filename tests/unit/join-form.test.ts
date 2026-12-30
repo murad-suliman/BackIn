@@ -3,13 +3,14 @@ import { readJoin, sendProblem } from "@/lib/join-form";
 import { t } from "@/messages/en";
 
 const e = t.errors;
-const read = (name: string, contact: string) => readJoin({ name, contact, agreed: false });
+const read = (name: string, contact: string) => readJoin({ name, contact, day: "", month: "", agreed: false });
+const born = (day: string, month: string) => readJoin({ name: "Sean", contact: "sean@example.com", day, month, agreed: false });
 
 describe("J4, J7: one field for a mobile or an email", () => {
   it("chooses the channel from what was typed", () => {
-    expect(read("Sean Byrne", "085 000 0002")).toEqual({ ok: { name: "Sean Byrne", contact: "+353850000002" } });
-    expect(read(" Sean  Byrne ", " Sean@Example.com ")).toEqual({ ok: { name: "Sean Byrne", contact: "sean@example.com" } });
-    expect(read("مراد", "+353 85 000 0002")).toEqual({ ok: { name: "مراد", contact: "+353850000002" } });
+    expect(read("Sean Byrne", "085 000 0002")).toEqual({ ok: { name: "Sean Byrne", contact: "+353850000002", birthday: null } });
+    expect(read(" Sean  Byrne ", " Sean@Example.com ")).toEqual({ ok: { name: "Sean Byrne", contact: "sean@example.com", birthday: null } });
+    expect(read("مراد", "+353 85 000 0002")).toEqual({ ok: { name: "مراد", contact: "+353850000002", birthday: null } });
   });
 
   it("says what is wrong with the number, the email or neither", () => {
@@ -23,6 +24,14 @@ describe("J4, J7: one field for a mobile or an email", () => {
     for (const name of ["Seán O’Brien-Walsh", "Li", "J. P. Ryan"]) expect(read(name, "0850000002").errors, name).toBeUndefined();
     expect(read("", "123")).toEqual({ errors: { name: e.fullName, contact: e.mobile } });
   });
+});
+
+it("B1, B2, B4: a birthday is a real day and month, or empty", () => {
+  expect(born("", "").ok?.birthday).toBeNull();
+  expect(born("29", "2").ok?.birthday).toBe("2000-02-29");
+  expect(born("5", "11").ok?.birthday).toBe("2000-11-05");
+  for (const [day, month] of [["5", ""], ["", "3"], ["31", "2"], ["31", "4"], ["0", "1"], ["1", "13"], ["x", "1"]] as const)
+    expect(born(day, month), `${day}/${month}`).toEqual({ errors: { birthday: e.birthday } });
 });
 
 it("J11: a code that cannot be sent names the number or the email", () => {

@@ -45,6 +45,12 @@ test("P1, J1, J2, K4, C1, C3, D1: from the QR code to a card, back again on a ne
   await expect(first.getByText("Royal Barber is responsible for your data")).toBeVisible();
   await first.getByRole("link", { name: "Back" }).click();
   await fillIn(first, "Seán Byrne", "085 000 0002");
+  await first.getByLabel("Day").selectOption("31");
+  await first.getByLabel("Month").selectOption("February");
+  await first.getByRole("button", { name: "Get my card" }).click();
+  await expect(first.getByRole("group", { name: "Birthday" })).toHaveAccessibleDescription(/Choose a day and a month/);
+  await expect(first.getByLabel("Day")).toHaveValue("31");
+  await first.getByLabel("Day").selectOption("14");
   await first.getByRole("button", { name: "Get my card" }).click();
   await expect(first.getByText("We sent it on WhatsApp to +353 85 000 0002")).toBeVisible();
   await shot(first, "customer-code");
@@ -63,6 +69,8 @@ test("P1, J1, J2, K4, C1, C3, D1: from the QR code to a card, back again on a ne
   const second = await phone(browser);
   await second.goto(link);
   await fillIn(second, "Sean", "+353 85 000 0002");
+  await second.getByLabel("Day").selectOption("30");
+  await second.getByLabel("Month").selectOption("December");
   await second.getByRole("checkbox").check();
   await second.getByRole("button", { name: "Get my card" }).click();
   await second.getByLabel("6-digit code").fill("123456");
@@ -71,6 +79,7 @@ test("P1, J1, J2, K4, C1, C3, D1: from the QR code to a card, back again on a ne
 
   await second.getByRole("link", { name: "Reminders and privacy" }).click();
   await expect(second.getByText("Reminders are on.")).toBeVisible();
+  await expect(second.getByText("Birthday: 14 February")).toBeVisible();
   await second.getByRole("button", { name: "Stop reminders" }).click();
   await expect(second.getByText("Reminders are off.")).toBeVisible();
   await shot(second, "customer-privacy");

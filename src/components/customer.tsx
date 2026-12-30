@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState, useId, useState } from "react";
 import { deleteData, getCard, requestCard, requestDelete, setReminders, type JoinState } from "@/app/customer-actions";
 import { brand } from "@/lib/color";
 import { isEmail, type Joining } from "@/lib/join-form";
@@ -42,6 +42,7 @@ function JoinSteps({ shop, initial, restart }: { shop: Shop; initial?: Joining; 
         error={state.errors?.contact}
         note={t.customer.contactNote}
       />
+      <Birthday day={v?.day} month={v?.month} error={state.errors?.birthday} />
       <label className="flex items-start gap-3 text-[15px]">
         <input type="checkbox" name="agreed" defaultChecked={v?.agreed} className="size-6.5 shrink-0 accent-navy" />
         <span>
@@ -57,6 +58,35 @@ function JoinSteps({ shop, initial, restart }: { shop: Shop; initial?: Joining; 
         </Link>
       </p>
     </form>
+  );
+}
+
+function Birthday({ day, month, error }: { day?: string; month?: string; error?: string }) {
+  const id = useId();
+  const select = "min-h-13 w-full rounded-xl border border-[#8a919e] bg-white px-3.5 text-[17px] aria-invalid:border-2 aria-invalid:border-danger";
+  return (
+    <fieldset aria-describedby={id} className="flex flex-col">
+      <legend className="mb-1.5 text-[15px] font-semibold">{t.customer.birthday}</legend>
+      <div className="grid grid-cols-[2fr_3fr] gap-3">
+        <select key={`day${day}`} name="day" aria-label={t.customer.day} aria-invalid={error ? true : undefined} defaultValue={day} className={select}>
+          <option value="">{t.customer.day}</option>
+          {Array.from({ length: 31 }, (_, i) => (
+            <option key={i}>{i + 1}</option>
+          ))}
+        </select>
+        <select key={`month${month}`} name="month" aria-label={t.customer.month} aria-invalid={error ? true : undefined} defaultValue={month} className={select}>
+          <option value="">{t.customer.month}</option>
+          {t.customer.months.map((name, i) => (
+            <option key={name} value={i + 1}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </div>
+      <p id={id} role={error ? "alert" : undefined} className={`mt-1.5 text-sm ${error ? "font-semibold text-danger" : "text-muted"}`}>
+        {error ?? t.customer.birthdayNote}
+      </p>
+    </fieldset>
   );
 }
 

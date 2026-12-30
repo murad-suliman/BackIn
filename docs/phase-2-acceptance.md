@@ -22,6 +22,10 @@ Written before the code. Source: the approved V1 spec, screens and pre-build rep
 | J8 | The join link is unknown, or the shop has not saved its offer | "Not available", and nothing about the shop | db, e2e |
 | J9 | An owner or barber joins as a customer on their own phone | They stay signed in to their shop | db, e2e |
 | J10 | The same join is sent twice at once | One customer and one card | db |
+| B1 | A new customer adds a birthday, day and month only | It is saved and shown under "Your data". No year is asked for or stored | unit, db, e2e |
+| B2 | A customer leaves the birthday empty | They join as usual | unit, db, e2e |
+| B3 | A customer joins again with another birthday, or with one they left out the first time | The first answer stays, so nobody can move their birthday to get an offer | db, e2e |
+| B4 | Only a day or only a month, or a date like 31 February | No card, and the message is under the birthday | unit, db, e2e |
 | L3 | Someone asks for codes again and again | At most 5 a day per person and shop, and 100 a day per shop, to limit message cost abuse | db |
 | L4 | A phone number that did not just ask to join signs up directly with Supabase | Rejected, and no account is created | db |
 | K1 | Anyone opens a card link that does not exist | "Not available" | db, e2e |
@@ -44,6 +48,9 @@ Decisions made while building, open to change:
 - A customer has no account. After the code, the card opens from a secret link that the phone keeps.
 - The colour and the offer are on one simple page for now. Services, prices, validity, logo and poster come with
   the setup steps in phase 5.
+- Birthday offers are not sent yet. They come after the first version, and only to customers who agreed to offers.
+- A customer who deletes their data can join again with a new birthday, and starts from 0 stamps. The offer needs its
+  own guard when it is built.
 - One word is accepted as a full name, because some people have only one.
 - Someone who first joined on WhatsApp and later uses email gets a second card. The page does not say that the
   number is already known, because that would tell a stranger who the shop's customers are.

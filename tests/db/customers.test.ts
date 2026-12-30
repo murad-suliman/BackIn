@@ -93,6 +93,23 @@ describe("joining", () => {
     ]);
   });
 
+  it("B1, B2, B3: a birthday is kept from the first join only", async () => {
+    const birthday = async () =>
+      (await db.query("select full_name, birthday::text from public.customers order by created_at")).rows.map((c) => c.birthday);
+    const { view_token } = await join(shop, { contact: PHONE, birthday: "2000-02-29" });
+    await join(shop, { contact: PHONE, birthday: "2000-12-30" });
+    await join(shop, { contact: "eve@example.com" });
+    await join(shop, { contact: "eve@example.com", birthday: "2000-12-30" });
+    expect(await birthday()).toEqual(["2000-02-29", null]);
+    const { data } = await visitor().rpc("card_page", { p_token: view_token }).single();
+    expect(data).toMatchObject({ birthday: "2000-02-29" });
+  });
+
+  it("B1, B4: a real year or a date that does not exist is rejected", async () => {
+    await expect(join(shop, { contact: PHONE, birthday: "1990-05-01" })).rejects.toMatchObject({ code: "23514" });
+    await expect(join(shop, { contact: "eve@example.com", birthday: "2000-02-31" })).rejects.toMatchObject({ code: "22008" });
+  });
+
   it("J6: joining needs the number or email that was confirmed", async () => {
     const other = await codeAccount({ phone: "353850000021" });
     await expect(join(shop, { contact: PHONE, as: other })).rejects.toMatchObject({ message: "not_allowed" });

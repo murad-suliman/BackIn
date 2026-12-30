@@ -11,6 +11,8 @@ export type CardPage = JoinPage & {
   stamps: number;
   scan_code: string;
   reminders: boolean;
+  /** Day and month, as a date in 2000. */
+  birthday: string | null;
   channel: "whatsapp" | "email";
 };
 

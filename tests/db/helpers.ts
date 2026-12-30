@@ -65,10 +65,10 @@ export async function offer(owner: Session, shopId: string, stamps = 5, reward =
 export const joinCode = async (shopId: string): Promise<string> =>
   (await db.query("select join_code from public.shops where id = $1", [shopId])).rows[0].join_code;
 
-type Joining = { name?: string; contact: string; wording?: string; as?: Session };
+type Joining = { name?: string; contact: string; wording?: string; birthday?: string; as?: Session };
 
 /** Joins as the holder of the number or email. The account is marked the way the app marks it. */
-export async function join(shopId: string, { name = "Sean Byrne", contact, wording, as }: Joining) {
+export async function join(shopId: string, { name = "Sean Byrne", contact, wording, birthday, as }: Joining) {
   const who = as ?? (await codeAccount(contact.includes("@") ? { email: contact } : { phone: contact.slice(1) }));
   const { data, error } = await who.client.rpc("complete_join", {
     p_code: await joinCode(shopId),
@@ -76,6 +76,7 @@ export async function join(shopId: string, { name = "Sean Byrne", contact, wordi
     p_contact: contact,
     p_wording: wording ?? null,
     p_wording_version: wording ? "test-1" : null,
+    p_birthday: birthday ?? null,
   });
   if (error) throw error;
   return data[0] as { view_token: string; is_new: boolean };

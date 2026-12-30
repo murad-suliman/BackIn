@@ -38,7 +38,13 @@ async function confirm(contact: string, form: FormData) {
 }
 
 export async function requestCard(code: string, _: JoinState, form: FormData): Promise<JoinState> {
-  const values: Joining = { name: text(form, "name"), contact: text(form, "contact"), agreed: form.has("agreed") };
+  const values: Joining = {
+    name: text(form, "name"),
+    contact: text(form, "contact"),
+    day: text(form, "day"),
+    month: text(form, "month"),
+    agreed: form.has("agreed"),
+  };
   const { ok, errors } = readJoin(values);
   if (errors) return { errors, values };
   const asked = await guest().rpc("request_join", { p_code: code, p_contact: ok.contact });
@@ -62,6 +68,7 @@ export async function getCard(code: string, values: Joining, _: FormState, form:
       p_code: code,
       p_name: ok.name,
       p_contact: ok.contact,
+      p_birthday: ok.birthday,
       p_wording: values.agreed === true ? t.customer.consent(shop.shop_name) : null,
       p_wording_version: values.agreed === true ? t.customer.consentVersion : null,
     })
