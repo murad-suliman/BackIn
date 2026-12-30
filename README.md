@@ -44,6 +44,12 @@ The card opens by a secret link (`/c/…`). The QR code on it holds a separate c
 
 A new table needs row level security, a `select` policy and an explicit grant. Test T7 fails without the first.
 
+## Wallet keys
+
+They live in Vercel only: `GOOGLE_SERVICE_ACCOUNT` is the whole JSON key file of the `backin-wallet` service account, which
+is a Developer in the Google Pay & Wallet console. A new value works after the next deployment. If a key was ever shared,
+delete it in Google Cloud, make a new one and replace it in Vercel.
+
 ## Before the first real shop
 
 - [x] Supabase project in Ireland (`eu-west-1`), with the migration applied.
