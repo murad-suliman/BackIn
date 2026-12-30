@@ -38,7 +38,9 @@ A new table needs row level security, a `select` policy and an explicit grant. T
 
 ## Before the first real shop
 
-- [ ] Supabase project in Ireland (`eu-west-1`), with the migration applied.
+- [x] Supabase project in Ireland (`eu-west-1`), with the migration applied.
+- [ ] Vercel: set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. Functions run in Dublin (`vercel.json`). Move to the Pro
+      plan first: the free one is for non-commercial use. Set `APP_URL` once the real domain is connected.
 - [ ] Copy these from `supabase/config.jsonc` into the project's Auth settings: email confirmation on, codes last
       10 minutes, both email templates, and the **before user created** hook. Without the hook, strangers can make us
       pay for SMS. Do not copy the test numbers, the Twilio placeholders or the raised rate limits.
